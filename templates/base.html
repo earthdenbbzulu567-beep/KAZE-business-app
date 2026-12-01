@@ -2424,6 +2424,185 @@ html.theme-light .page-content [style*="color: #aaa"] {
 }
 body.kaze-offline .main-content { padding-top: 36px; }
 </style>
+<style id="kaze-theme-master">
+html.theme-dark {
+    --bg: #0a0a0a !important; --bg2: #111111 !important; --bg3: #1a1a1a !important;
+    --surface: #1e1e1e !important; --surface2: #252525 !important;
+    --border: #2e2e2e !important; --border2: #3a3a3a !important;
+    --text: #f0f0f0 !important; --text2: #a0a0a0 !important; --text3: #666666 !important;
+    color-scheme: dark;
+}
+html.theme-light {
+    --bg: #f4f7f5 !important; --bg2: #ffffff !important; --bg3: #eef2ef !important;
+    --surface: #ffffff !important; --surface2: #f3f7f4 !important;
+    --border: #d5ddd7 !important; --border2: #c4cdc6 !important;
+    --text: #111111 !important; --text2: #3a3a3a !important; --text3: #667066 !important;
+    color-scheme: light;
+}
+html.theme-light body { background: #f4f7f5 !important; color: #111111 !important; }
+html.theme-light .sidebar { background: #ffffff !important; border-right-color: #d5ddd7 !important; }
+html.theme-light .topbar { background: #ffffff !important; border-bottom-color: #d5ddd7 !important; }
+html.theme-light .summary-card,
+html.theme-light .widget,
+html.theme-light .stat-chip,
+html.theme-light .chart-container,
+html.theme-light details,
+html.theme-light .auth-card,
+html.theme-light .kz-card,
+html.theme-light .kz-stat-card { background: #ffffff !important; border-color: #d5ddd7 !important; color: #111111 !important; }
+html.theme-light h1, html.theme-light h2, html.theme-light h3 { color: #111111 !important; }
+html.theme-light p, html.theme-light .text-muted { color: #3a3a3a !important; }
+html.theme-light body::before { opacity: 0.35 !important; }
+</style>
+<style id="kaze-theme-light-v2">
+/* Light mode: force sidebar + topbar to full white with dark text. */
+
+html.theme-light #sidebar,
+html.theme-light .sidebar,
+html.theme-light body .sidebar {
+    background: #ffffff !important;
+    background-image: none !important;
+    border-right: 1px solid #d5ddd7 !important;
+    color: #111111 !important;
+    box-shadow: 2px 0 20px rgba(0,0,0,0.04) !important;
+}
+html.theme-light #sidebar::before,
+html.theme-light #sidebar::after {
+    display: none !important;
+}
+html.theme-light .sidebar-brand {
+    background: transparent !important;
+    border-bottom: 1px solid #d5ddd7 !important;
+    color: #111111 !important;
+}
+html.theme-light .sidebar-brand .wordmark b { color: #111111 !important; }
+html.theme-light .sidebar-brand .wordmark small { color: #667066 !important; }
+html.theme-light .sidebar-brand .wordmark b i { color: #1a8f3c !important; }
+html.theme-light .sidebar-brand .plan-badge {
+    background: #f3f7f4 !important;
+    border-color: #d5ddd7 !important;
+    color: #111111 !important;
+}
+html.theme-light .sidebar-brand .plan-badge em { color: #1a8f3c !important; }
+html.theme-light .sidebar-brand .plan-badge strong { color: #111111 !important; }
+
+html.theme-light .sidebar-nav a,
+html.theme-light .kz-nav-item {
+    color: #3a3a3a !important;
+    background: transparent !important;
+}
+html.theme-light .sidebar-nav a:hover,
+html.theme-light .kz-nav-item:hover {
+    background: #f3f7f4 !important;
+    color: #111111 !important;
+}
+html.theme-light .sidebar-nav a.active,
+html.theme-light .kz-nav-item.active {
+    background: #1a8f3c !important;
+    color: #ffffff !important;
+}
+html.theme-light .sidebar-nav a.active i,
+html.theme-light .sidebar-nav a.active svg,
+html.theme-light .kz-nav-item.active i,
+html.theme-light .kz-nav-item.active svg {
+    color: #ffffff !important;
+    stroke: #ffffff !important;
+}
+html.theme-light .sidebar-nav a i,
+html.theme-light .sidebar-nav a svg,
+html.theme-light .kz-nav-item i,
+html.theme-light .kz-nav-item svg {
+    color: #667066 !important;
+    stroke: #667066 !important;
+}
+html.theme-light .nav-section-title { color: #667066 !important; }
+html.theme-light .kz-nav-group > summary { color: #667066 !important; }
+html.theme-light .kz-nav-group > summary:hover {
+    background: #f3f7f4 !important;
+    color: #111111 !important;
+}
+html.theme-light .kz-nav-divider { background: #d5ddd7 !important; }
+
+html.theme-light .sidebar-footer {
+    background: transparent !important;
+    border-top: 1px solid #d5ddd7 !important;
+    color: #3a3a3a !important;
+}
+html.theme-light .sidebar-footer .version {
+    background: #f3f7f4 !important;
+    color: #3a3a3a !important;
+}
+
+html.theme-light #kz-topbar,
+html.theme-light .topbar,
+html.theme-light body .topbar {
+    background: #ffffff !important;
+    background-image: none !important;
+    border-bottom: 1px solid #d5ddd7 !important;
+    color: #111111 !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
+}
+html.theme-light #kz-topbar::before,
+html.theme-light #kz-topbar::after,
+html.theme-light .topbar::before,
+html.theme-light .topbar::after { display: none !important; }
+
+html.theme-light .search-form input,
+html.theme-light .search-form.kz-search input {
+    background: #f3f7f4 !important;
+    background-image: none !important;
+    color: #111111 !important;
+    border: 1px solid #d5ddd7 !important;
+}
+html.theme-light .search-form input::placeholder { color: #667066 !important; }
+html.theme-light .search-form button { color: #667066 !important; }
+
+html.theme-light .theme-toggle,
+html.theme-light .status-chip,
+html.theme-light .kz-bell,
+html.theme-light .live-clock {
+    background: #ffffff !important;
+    border-color: #d5ddd7 !important;
+    color: #111111 !important;
+}
+html.theme-light .theme-toggle:hover,
+html.theme-light .status-chip:hover,
+html.theme-light .kz-bell:hover {
+    background: #f3f7f4 !important;
+    border-color: #1a8f3c !important;
+}
+html.theme-light .kz-user-btn {
+    background: #f3f7f4 !important;
+    border-color: #d5ddd7 !important;
+    color: #111111 !important;
+}
+html.theme-light .kz-user-btn:hover {
+    background: #e8f5e9 !important;
+    border-color: #1a8f3c !important;
+    color: #111111 !important;
+}
+html.theme-light .topbar .user-menu .dropdown-content {
+    background: #ffffff !important;
+    border-color: #d5ddd7 !important;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.08) !important;
+}
+html.theme-light .topbar .user-menu .dropdown-content a {
+    color: #3a3a3a !important;
+}
+html.theme-light .topbar .user-menu .dropdown-content a:hover {
+    background: #f3f7f4 !important;
+    color: #111111 !important;
+}
+
+html.theme-light .mobile-dock {
+    background: #ffffff !important;
+    border-top: 1px solid #d5ddd7 !important;
+}
+html.theme-light .mobile-dock a { color: #3a3a3a !important; }
+html.theme-light .mobile-dock a.active,
+html.theme-light .mobile-dock a:hover { color: #1a8f3c !important; }
+</style>
 </head>
 <body class="ui-{{ ui_device or 'auto' }}">
 <div id="kaze-offline-banner" role="alert" aria-live="polite">
@@ -2797,14 +2976,17 @@ function kazeConfirmBulk(form) {
         try { localStorage.setItem('kaze-theme', pref); } catch (e) {}
     }
     function save(pref) {
-        paint(pref);
-        const body = new URLSearchParams({ theme: pref });
-        fetch('{{ url_for("set_display_theme") }}', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            body: body.toString()
-        }).catch(function () {});
-    }
+    paint(pref);
+    const meta = document.querySelector('meta[name="csrf-token"]');
+    const token = meta ? meta.content : '';
+    const body = new URLSearchParams({ theme: pref, csrf_token: token });
+    fetch('{{ url_for("set_display_theme") }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': token },
+        body: body.toString()
+    }).then(function (r) { if (!r.ok) console.warn('theme save failed', r.status); })
+      .catch(function (e) { console.warn('theme save error', e); });
+}
     if (btn) {
         btn.addEventListener('click', function () {
             const pref = currentPref();
