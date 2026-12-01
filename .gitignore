@@ -15,3 +15,24 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# ----- Added after 4g cleanup, 2026-12-01 -----
+*.zip
+*.pptx
+bg.png
+project_tree.txt
+
+# One-shot fix scripts — exist only during a fix
+fix_*.py
+fix-*.py
+kaze_fix_*.py
+kaze_finish_*.py
+kaze_phase*_*.py
+kaze_surgical_*.py
+kaze_undo_*.py
+safe_patch*.py
+selftest*.py
+
+# Audit / scratch
+stat_*.txt
+kaze_audit.txt
