@@ -746,19 +746,6 @@ def init_db():
     ''')
 
     cur.execute('''
-        CREATE TABLE IF NOT EXISTS code_snippets (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            title TEXT NOT NULL,
-            language TEXT DEFAULT 'text',
-            body TEXT DEFAULT '',
-            pinned INTEGER DEFAULT 0,
-            created_date TEXT NOT NULL,
-            updated_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_snippets_user ON code_snippets (user_id)')
-    cur.execute('''
         CREATE TABLE IF NOT EXISTS bookkeeping_docs (
             id SERIAL PRIMARY KEY,
             user_id INTEGER NOT NULL REFERENCES users(id),
@@ -2307,7 +2294,7 @@ def _bind_module(module, *endpoints):
 _bind_module(
     'stock',
     'stock', 'add_stock', 'update_stock', 'delete_stock', 'edit_stock',
-    'check_low_stock', 'stock_bulk', 'reorder_low_stock', 'price_list',
+    'check_low_stock', 'stock_bulk', 'price_list',
     'stock_valuation_pdf', 'export_stock_csv', 'import_stock_csv',
 )
 _bind_module(
@@ -2355,7 +2342,6 @@ _bind_module(
 )
 _bind_module('documents', 'docs', 'add_doc', 'delete_doc', 'doc_pdf')
 _bind_module('calculator', 'calculator')
-_bind_module('workspace', 'snippets', 'add_snippet', 'update_snippet', 'delete_snippet', 'snippet_starters')
 _bind_module('day_close', 'day_close')
 _bind_module('reminders', 'reminders')
 _bind_module(
@@ -6398,130 +6384,17 @@ def delete_note(id):
     return redirect(url_for('notes'))
 
 
-# ======================== Code snippets ========================
-
-SNIPPET_LANGS = ('text', 'html', 'python', 'sql', 'json', 'receipt')
-STARTER_SNIPPETS = (
-    ('Receipt footer', 'receipt', 'Thank you for shopping with us.\nGoods sold in good condition.\nKeep this receipt for returns.'),
-    ('Invoice note', 'text', 'Payment is due within 7 days.\nPlease quote the invoice number on your transfer.'),
-    ('Low stock message', 'text', 'Hello, {product} is down to {qty}. Please restock before the next sales day.'),
-    ('HTML price tag', 'html', '<div class="tag"><strong>{name}</strong><span>{price}</span></div>'),
-)
 
 
-# DELETED FEATURE: @app.route('/snippets')
-# @login_required
-def snippets():
-    q = (request.args.get('q') or '').strip()
-    conn = get_db()
-    cur = conn.cursor()
-    if q:
-        like = '%' + q + '%'
-        cur.execute(
-            'SELECT * FROM code_snippets WHERE user_id=%s AND (title ILIKE %s OR body ILIKE %s OR language ILIKE %s) '
-            'ORDER BY pinned DESC, updated_date DESC',
-            (current_user.id, like, like, like),
-        )
-    else:
-        cur.execute(
-            'SELECT * FROM code_snippets WHERE user_id=%s ORDER BY pinned DESC, updated_date DESC',
-            (current_user.id,),
-        )
-    items = cur.fetchall()
-    cur.close()
-    conn.close()
-    return render_template('snippets.html', items=items, q=q, langs=SNIPPET_LANGS)
 
 
-@app.route('/snippets/add', methods=['POST'])
-@login_required
-def add_snippet():
-    title, e1 = _clean_text('title', max_len=80, label='title')
-    body = (request.form.get('body') or '').strip()
-    language = (request.form.get('language') or 'text').strip().lower()
-    if language not in SNIPPET_LANGS:
-        language = 'text'
-    if _reject((title, e1)):
-        return redirect(url_for('snippets'))
-    if not body or len(body) > 8000:
-        flash('Snippet body is required and must be under 8000 characters.', 'danger')
-        return redirect(url_for('snippets'))
-    now = datetime.today().strftime('%Y-%m-%d %H:%M')
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute(
-        'INSERT INTO code_snippets (user_id, title, language, body, pinned, created_date, updated_date) '
-        'VALUES (%s, %s, %s, %s, 0, %s, %s)',
-        (current_user.id, title, language, body, now, now),
-    )
-    conn.commit()
-    cur.close()
-    conn.close()
-    log_activity(current_user.id, current_user.username, 'Added snippet', title)
-    flash('Snippet saved.', 'success')
-    return redirect(url_for('snippets'))
 
 
-@app.route('/snippets/update/<int:id>', methods=['POST'])
-@login_required
-def update_snippet(id):
-    title, e1 = _clean_text('title', max_len=80, label='title')
-    body = (request.form.get('body') or '').strip()
-    language = (request.form.get('language') or 'text').strip().lower()
-    pinned = 1 if request.form.get('pinned') == 'on' else 0
-    if language not in SNIPPET_LANGS:
-        language = 'text'
-    if _reject((title, e1)) or not body or len(body) > 8000:
-        flash('Snippet body is required and must be under 8000 characters.', 'danger')
-        return redirect(url_for('snippets'))
-    now = datetime.today().strftime('%Y-%m-%d %H:%M')
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute(
-        'UPDATE code_snippets SET title=%s, language=%s, body=%s, pinned=%s, updated_date=%s WHERE id=%s AND user_id=%s',
-        (title, language, body, pinned, now, id, current_user.id),
-    )
-    conn.commit()
-    cur.close()
-    conn.close()
-    flash('Snippet updated.', 'success')
-    return redirect(url_for('snippets'))
 
 
-@app.route('/snippets/delete/<int:id>')
-@login_required
-def delete_snippet(id):
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute('DELETE FROM code_snippets WHERE id=%s AND user_id=%s', (id, current_user.id))
-    conn.commit()
-    cur.close()
-    conn.close()
-    flash('Snippet deleted.', 'success')
-    return redirect(url_for('snippets'))
 
 
-@app.route('/snippets/starters', methods=['POST'])
-@login_required
-def snippet_starters():
-    now = datetime.today().strftime('%Y-%m-%d %H:%M')
-    conn = get_db()
-    cur = conn.cursor()
-    added = 0
-    for title, language, body in STARTER_SNIPPETS:
-        cur.execute('SELECT id FROM code_snippets WHERE user_id=%s AND title=%s', (current_user.id, title))
-        if cur.fetchone():
-            continue
-        cur.execute(
-            'INSERT INTO code_snippets (user_id, title, language, body, pinned, created_date, updated_date) VALUES (%s, %s, %s, %s, 0, %s, %s)',
-            (current_user.id, title, language, body, now, now),
-        )
-        added += 1
-    conn.commit()
-    cur.close()
-    conn.close()
-    flash('Added {} starter snippet(s).'.format(added) if added else 'Starters are already saved.', 'success' if added else 'info')
-    return redirect(url_for('snippets'))
+
 
 
 # ======================== Calendar ========================
@@ -6746,38 +6619,6 @@ def backup_import():
 
 # ======================== Low stock -> purchase orders ========================
 
-@app.route('/stock/reorder-low')
-@login_required
-def reorder_low_stock():
-    conn = get_db()
-    cur = conn.cursor()
-    cur.execute('SELECT low_stock_threshold FROM settings WHERE user_id = %s', (current_user.id,))
-    row = cur.fetchone()
-    threshold = row['low_stock_threshold'] if row else 10
-    cur.execute('SELECT * FROM stock WHERE user_id = %s AND quantity < %s', (current_user.id, threshold))
-    low_items = cur.fetchall()
-    created = 0
-    today = datetime.today().strftime('%Y-%m-%d')
-    for item in low_items:
-        need = max(threshold * 2 - item['quantity'], 1)
-        total = need * (item['cost_price'] or 0)
-        cur.execute(
-            '''
-            INSERT INTO purchase_orders (user_id, supplier_id, item_description, quantity, unit_cost, total_cost, status, order_date, expected_date, stock_id)
-            VALUES (%s, NULL, %s, %s, %s, %s, 'pending', %s, %s, %s)
-            ''',
-            (current_user.id, item['product_name'], need, item['cost_price'] or 0, total, today, '', item['id'])
-        )
-        created += 1
-    conn.commit()
-    cur.close()
-    conn.close()
-    if created:
-        log_activity(current_user.id, current_user.username, 'Drafted reorder POs', '{} items'.format(created))
-        flash('Created {} draft purchase order(s) for low-stock items.'.format(created), 'success')
-        return redirect(url_for('purchase_orders'))
-    flash('No low-stock items to reorder.', 'info')
-    return redirect(url_for('stock'))
 
 
 # ======================== Book keeping documents ========================
@@ -11072,43 +10913,6 @@ def sales_repeat_rate():
     return render_template('sales.html', sales=[], repeat_rate=rate)
 
 
-# --- STOCK (4 functions) ---
-@app.route('/stock/reorder-optimizer')
-@login_required
-def stock_reorder_optimizer():
-    uid = current_user.id
-    conn = get_db(); cur = conn.cursor()
-    cur.execute("SELECT low_stock_threshold FROM settings WHERE user_id=%s", (uid,))
-    srow = cur.fetchone() or {}
-    threshold = float(srow.get('low_stock_threshold') or 10)
-    cur.execute("""
-        SELECT st.id, st.product_name, st.quantity, st.cost_price,
-               COALESCE(SUM(s.quantity_sold),0) AS units_14d
-        FROM stock st
-        LEFT JOIN sales s ON s.stock_id=st.id AND s.user_id=%s
-            AND s.sale_date >= to_char(CURRENT_DATE - INTERVAL '14 days','YYYY-MM-DD')
-        WHERE st.user_id=%s
-        GROUP BY st.id, st.product_name, st.quantity, st.cost_price
-        ORDER BY st.product_name
-    """, (uid, uid))
-    rows = cur.fetchall() or []
-    cur.close(); conn.close()
-    suggestions = []
-    for r in rows:
-        vel = float(r.get('units_14d') or 0) / 14.0
-        qty = float(r.get('quantity') or 0)
-        days_of_stock = (qty / vel) if vel > 0 else 999
-        suggest = max(0, int(vel * 21 - qty))
-        if suggest > 0 or qty <= threshold:
-            suggestions.append({
-                'id': r['id'], 'product_name': r['product_name'],
-                'quantity': qty, 'velocity': round(vel, 2),
-                'days_left': round(days_of_stock, 1) if days_of_stock < 900 else '∞',
-                'suggested': suggest,
-                'cost_estimate': suggest * float(r.get('cost_price') or 0),
-            })
-    suggestions.sort(key=lambda x: x['days_left'] if isinstance(x['days_left'], (int, float)) else 9999)
-    return render_template('stock_reorder.html', suggestions=suggestions)
 
 @app.route('/stock/aging')
 @login_required
@@ -12337,7 +12141,7 @@ def redirect_supplier_reliability():
 @app.route('/purchase-orders/autofill')
 @login_required
 def redirect_po_autofill():
-    return redirect(url_for('stock_reorder_optimizer'), code=301)
+    return redirect(url_for('stock'), code=301)
 
 
 
