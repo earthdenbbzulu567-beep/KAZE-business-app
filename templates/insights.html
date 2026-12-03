@@ -106,7 +106,7 @@
       labels: {{ trend_labels|tojson }},
       datasets: [{
         label: 'Daily revenue (30d)', data: {{ trend_values|tojson }},
-        borderColor: '#2ecc71', backgroundColor: 'rgba(46,204,113,0.12)',
+        borderColor: window.KAZE.accent, backgroundColor: window.KAZE.accentGlow,
         fill: true, tension: 0.25, borderWidth: 2
       }]
     },

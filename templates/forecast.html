@@ -19,7 +19,7 @@
 new Chart(document.getElementById('forecastChart'), {
   type: 'line',
   data: { labels: {{ labels|tojson }}, datasets: [
-    {label: 'Best case', data: {{ best|tojson }}, borderColor: '#2ecc71', tension: 0.25, fill: false},
+    {label: 'Best case', data: {{ best|tojson }}, borderColor: window.KAZE.accent, tension: 0.25, fill: false},
     {label: 'Base case', data: {{ base|tojson }}, borderColor: '#3498db', tension: 0.25, fill: false, borderWidth: 3},
     {label: 'Worst case', data: {{ worst|tojson }}, borderColor: '#e74c3c', tension: 0.25, fill: false}
   ]},

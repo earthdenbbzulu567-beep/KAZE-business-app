@@ -118,7 +118,7 @@
 <script>
 new Chart(document.getElementById('cashMixChart'), {
     type: 'doughnut',
-    data: { labels: ['Cash in', 'Cash out'], datasets: [{ data: [{{ ns.inn }}, {{ ns.out }}], backgroundColor: ['#2ecc71', '#e74c3c'] }] },
+    data: { labels: ['Cash in', 'Cash out'], datasets: [{ data: [{{ ns.inn }}, {{ ns.out }}], backgroundColor: [window.KAZE.accent, '#e74c3c'] }] },
     options: { plugins: { title: { display: true, text: 'Cash mix' } } }
 });
 </script>

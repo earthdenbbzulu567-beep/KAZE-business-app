@@ -113,7 +113,7 @@
     data: {
       labels: {{ daily_labels|tojson }},
       datasets: [
-        { label: 'Actual cumulative', data: {{ daily_actual|tojson }}, borderColor: '#2ecc71', backgroundColor: 'rgba(46,204,113,0.12)', fill: true, tension: 0.25, borderWidth: 3 },
+        { label: 'Actual cumulative', data: {{ daily_actual|tojson }}, borderColor: window.KAZE.accent, backgroundColor: window.KAZE.accentGlow, fill: true, tension: 0.25, borderWidth: 3 },
         { label: 'Pace to target', data: {{ daily_pace|tojson }}, borderColor: '#3498db', borderDash: [6,4], fill: false, tension: 0, borderWidth: 2 }
       ]
     },

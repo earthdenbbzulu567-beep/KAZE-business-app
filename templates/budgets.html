@@ -71,7 +71,7 @@ new Chart(document.getElementById('budgetChart'), {
         <span style="{% if over %}color:#e74c3c; font-weight:600;{% endif %}">{{ "%.0f"|format(pct) }}%{% if over %} — over budget{% endif %}</span>
     </div>
     <div style="background:rgba(0,0,0,0.08); border-radius:8px; height:14px; overflow:hidden;">
-        <div style="background: {% if over %}#e74c3c{% else %}var(--red-bright, #2ecc71){% endif %}; height:100%; width:{{ [pct, 100]|min }}%; transition: width 0.6s;"></div>
+        <div style="background: {% if over %}#e74c3c{% else %}var(--red-bright){% endif %}; height:100%; width:{{ [pct, 100]|min }}%; transition: width 0.6s;"></div>
     </div>
 </div>
 {% else %}

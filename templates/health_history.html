@@ -73,8 +73,8 @@
       datasets: [{
         label: 'Overall health',
         data: overalls,
-        borderColor: '#2ecc71',
-        backgroundColor: 'rgba(46,204,113,0.12)',
+        borderColor: window.KAZE.accent,
+        backgroundColor: window.KAZE.accentGlow,
         tension: 0.25,
         fill: true,
         borderWidth: 3,
@@ -97,7 +97,7 @@
       labels: labels,
       datasets: [
         { label: 'Trend', data: trends, borderColor: '#e0a030', tension: 0.25, fill: false, borderWidth: 2 },
-        { label: 'Margin', data: margins, borderColor: '#2ecc71', tension: 0.25, fill: false, borderWidth: 2 },
+        { label: 'Margin', data: margins, borderColor: window.KAZE.accent, tension: 0.25, fill: false, borderWidth: 2 },
         { label: 'Stock', data: stocks, borderColor: '#3498db', tension: 0.25, fill: false, borderWidth: 2 },
         { label: 'Cash', data: cashes, borderColor: '#9b59b6', tension: 0.25, fill: false, borderWidth: 2 },
         { label: 'Retention', data: retentions, borderColor: '#e74c3c', tension: 0.25, fill: false, borderWidth: 2 },

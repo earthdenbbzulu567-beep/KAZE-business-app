@@ -26,7 +26,7 @@
 <script>
 new Chart(document.getElementById('docsMixChart'), {
     type: 'doughnut',
-    data: { labels: ['Invoices', 'Contracts', 'Reports'], datasets: [{ data: [{{ ns.inv }}, {{ ns.con }}, {{ ns.rep }}], backgroundColor: ['#2ecc71', '#27ae60', '#1f8a3d'] }] },
+    data: { labels: ['Invoices', 'Contracts', 'Reports'], datasets: [{ data: [{{ ns.inv }}, {{ ns.con }}, {{ ns.rep }}], backgroundColor: [window.KAZE.accent, window.KAZE.accent, '#1f8a3d'] }] },
     options: { plugins: { title: { display: true, text: 'Document mix' } } }
 });
 </script>

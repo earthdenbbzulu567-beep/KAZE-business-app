@@ -133,7 +133,7 @@ html.theme-dark .kz-activity-icon.default { background: rgba(107, 114, 128, 0.2)
     position: absolute;
     top: 0; left: 0; right: 0;
     height: 3px;
-    background: linear-gradient(90deg, var(--kz-brand, #1a8f3c), var(--kz-accent, #10b981));
+    background: linear-gradient(90deg, var(--red-bright), var(--red-bright));
     opacity: 0.7;
 }
 .kz-kpi .kz-stat-label {
@@ -286,7 +286,7 @@ html:not(.theme-dark) .page-content tbody tr:hover {
 </style>
 
 {% if not tutorial_completed %}
-<div id="onboarding-banner" class="widget" style="border:2px solid var(--red-bright, #2ecc71); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+<div id="onboarding-banner" class="widget" style="border:2px solid var(--red-bright); display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
     <div>
         <h3 style="margin:0 0 4px 0;">New here?</h3>
         <p style="margin:0; font-size:0.9rem; color:#666;">Open the practical guide, then record a sale from this page.</p>
@@ -331,7 +331,7 @@ function dismissOnboarding() {
         <span>{{ goal_progress_pct }}%</span>
     </div>
     <div style="background:rgba(0,0,0,0.08); border-radius:8px; height:14px; overflow:hidden;">
-        <div id="goal-progress-fill" class="goal-progress-fill" style="background: var(--red-bright, #2ecc71); height:100%; width:0%;" data-target-width="{{ goal_progress_pct }}"></div>
+        <div id="goal-progress-fill" class="goal-progress-fill" style="background: var(--red-bright); height:100%; width:0%;" data-target-width="{{ goal_progress_pct }}"></div>
     </div>
 </div>
 <script>
@@ -473,7 +473,7 @@ function dismissOnboarding() {
         const ctxTrend = document.getElementById('salesTrendChart').getContext('2d');
         new Chart(ctxTrend, {
             type: chartType,
-            data: { labels: trendLabels, datasets: [{ label: 'Sales revenue', data: trendValues, borderColor: '#27ae60', backgroundColor: 'rgba(39,174,96,0.2)' }] },
+            data: { labels: trendLabels, datasets: [{ label: 'Sales revenue', data: trendValues, borderColor: window.KAZE.accent, backgroundColor: 'rgba(39,174,96,0.2)' }] },
             options: { responsive: true, scales: { y: { ticks: { callback: v => window.kazeMoney(v) } } } }
         });
     </script>

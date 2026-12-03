@@ -102,7 +102,7 @@
 <script>
 new Chart(document.getElementById('poChart'), {
     type: 'doughnut',
-    data: { labels: ['Pending', 'Received'], datasets: [{ data: [{{ ns.pending }}, {{ ns.received }}], backgroundColor: ['#e0a030', '#2ecc71'] }] },
+    data: { labels: ['Pending', 'Received'], datasets: [{ data: [{{ ns.pending }}, {{ ns.received }}], backgroundColor: ['#e0a030', window.KAZE.accent] }] },
     options: { plugins: { title: { display: true, text: 'Order status' } } }
 });
 </script>

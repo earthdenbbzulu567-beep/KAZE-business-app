@@ -61,14 +61,14 @@
     transition: border-color 0.15s, background 0.15s !important;
 }
 .mode-card:hover {
-    border-color: var(--kz-brand, #1a8f3c) !important;
+    border-color: var(--red-bright) !important;
     background: var(--kz-surface, var(--surface)) !important;
 }
 .mode-card.is-on,
 .mode-card:has(input:checked) {
-    border-color: var(--kz-brand, #1a8f3c) !important;
-    background: color-mix(in srgb, var(--kz-brand, #1a8f3c) 8%, var(--kz-bg, var(--bg3))) !important;
-    box-shadow: 0 0 0 2px var(--kz-brand, #1a8f3c) !important;
+    border-color: var(--red-bright) !important;
+    background: color-mix(in srgb, var(--red-bright) 8%, var(--kz-bg, var(--bg3))) !important;
+    box-shadow: 0 0 0 2px var(--red-bright) !important;
 }
 .mode-card .mode-kicker {
     color: var(--kz-text-light, var(--text3)) !important;
@@ -148,7 +148,7 @@
 #settingsForm select:focus,
 #settingsForm textarea:focus {
     outline: none !important;
-    border-color: var(--kz-brand, #1a8f3c) !important;
+    border-color: var(--red-bright) !important;
     box-shadow: 0 0 0 3px var(--kz-brand-glow, rgba(26,143,60,0.15)) !important;
 }
 
@@ -163,13 +163,13 @@
     width: 18px !important;
     height: 18px !important;
     margin: 0 !important;
-    accent-color: var(--kz-brand, #1a8f3c) !important;
+    accent-color: var(--red-bright) !important;
 }
 
 /* Save button */
 #settingsForm > button[type="submit"],
 #settingsForm > div > button[type="submit"] {
-    background: var(--kz-brand, #1a8f3c) !important;
+    background: var(--red-bright) !important;
     color: #fff !important;
     border-radius: 999px !important;
     padding: 0.75rem 1.8rem !important;
@@ -450,7 +450,7 @@
 
     {% if is_developer %}
     <h2>Developer Settings</h2>
-    <div class="widget" style="border-left:4px solid var(--kz-brand, #1a8f3c);">
+    <div class="widget" style="border-left:4px solid var(--red-bright);">
         <p style="color:var(--text2);max-width:40rem;margin-bottom:1rem;">You are listed in KAZE_DEVELOPER_EMAILS. Developer mode gives you unlimited Founder's Premium access for testing. Turn it off to test the paywall and checkout flow as a regular user.</p>
         <div class="form-group" style="display:flex;align-items:center;gap:0.75rem;margin:0;">
             <label style="margin:0;">Developer mode</label>
@@ -552,7 +552,7 @@
     </div>
     <div class="form-group">
         <label>Accent colour</label>
-        <input type="color" name="accent_color" id="setAccent" value="{{ settings.accent_color or '#2ecc71' }}">
+        <input type="color" name="accent_color" id="setAccent" value="{{ settings.accent_color or window.KAZE.accent }}">
     </div>
     <div class="form-group">
         <label>Font family</label>

@@ -76,7 +76,7 @@
 {% if rows %}
 (function(){
   const data = {{ rows|tojson }};
-  const colors = {star:'#2ecc71', cash_cow:'#3498db', rocket:'#e0a030', dog:'#e74c3c'};
+  const colors = {star:window.KAZE.accent, cash_cow:'#3498db', rocket:'#e0a030', dog:'#e74c3c'};
   const groups = {star:[], cash_cow:[], rocket:[], dog:[]};
   data.forEach(r => groups[r.quadrant].push({x: r.revenue, y: r.margin_pct, name: r.name}));
   new Chart(document.getElementById('pmChart'), {
@@ -121,7 +121,7 @@
 <style>
 .action-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.9rem; margin: 0 0 1.5rem; }
 .action-card { padding: 1.1rem 1.2rem; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); border-left-width: 4px; }
-.action-card.action-star { border-left-color: #2ecc71; }
+.action-card.action-star { border-left-color: var(--red-bright); }
 .action-card.action-cash_cow { border-left-color: #3498db; }
 .action-card.action-rocket { border-left-color: #e0a030; }
 .action-card.action-dog { border-left-color: #e74c3c; }

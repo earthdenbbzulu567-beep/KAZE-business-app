@@ -105,7 +105,7 @@
         data: {
             labels: months,
             datasets: [
-                { label: 'Profit', data: months.map(m => profitData[m] || 0), backgroundColor: 'rgba(46, 204, 113, 0.7)', borderColor: '#2ecc71', borderWidth: 1, type: 'line', tension: 0.3, fill: false },
+                { label: 'Profit', data: months.map(m => profitData[m] || 0), backgroundColor: 'rgba(46, 204, 113, 0.7)', borderColor: window.KAZE.accent, borderWidth: 1, type: 'line', tension: 0.3, fill: false },
                 { label: 'Income', data: months.map(m => incomeData[m] || 0), backgroundColor: 'rgba(52, 152, 219, 0.5)' },
                 { label: 'Expenses', data: months.map(m => expenseData[m] || 0), backgroundColor: 'rgba(231, 76, 60, 0.5)' }
             ]
@@ -123,7 +123,7 @@
     const expValues = {{ expense_by_category | map(attribute='total') | list | tojson }};
     new Chart(pieCtx, {
         type: 'pie',
-        data: { labels: expLabels, datasets: [{ data: expValues, backgroundColor: ['#2ecc71','#e74c3c','#f1c40f','#3498db','#9b59b6'] }] }
+        data: { labels: expLabels, datasets: [{ data: expValues, backgroundColor: [window.KAZE.accent,'#e74c3c','#f1c40f','#3498db','#9b59b6'] }] }
     });
 
     // ─── Product Bar Chart ───
@@ -132,7 +132,7 @@
     const prodValues = {{ top_products | map(attribute='revenue') | list | tojson }};
     new Chart(barCtx, {
         type: 'bar',
-        data: { labels: prodLabels, datasets: [{ label: 'Revenue', data: prodValues, backgroundColor: '#2ecc71' }] }
+        data: { labels: prodLabels, datasets: [{ label: 'Revenue', data: prodValues, backgroundColor: window.KAZE.accent }] }
     });
 </script>
 {% endblock %}
