@@ -1,3 +1,25 @@
+v5.0.0 — Phase 8 (2026-12-04)
+- Auth + legal routes extracted to auth_bp.py Flask blueprint (login, signup, logout, OAuth, 2FA challenge, licence/terms).
+- login_manager.login_view and template url_for endpoints updated to auth.*.
+- LEGAL_VERSION 5.0.0.
+
+v4.9.0 — Phase 7 (2026-12-04)
+- Schema setup moved to migrations.py with versioned runner and kaze_schema_meta.
+- Baseline (v1) is the previous idempotent CREATE/ALTER set; future changes add apply_vN.
+- app.py init_db/ensure_db are thin wrappers; LEGAL_VERSION 4.9.0.
+
+v4.8.0 — Phase 6 (2026-12-04)
+- Extracted static CSS from base.html into static/css/kaze-app.css (~79 KB).
+- base.html reduced from ~3227 lines to ~943 lines; Jinja theme/settings overrides stay inline.
+- LEGAL_VERSION 4.8.0; LICENCE and TERMS_OF_SERVICE updated.
+
+v4.7.0 — Phases 1–5 maintenance (2026-12-04)
+- Phase 1: Removed broken Snippets/Reorder links and 58 development scripts; deleted backup templates and unused CSS.
+- Phase 2: Hardened SECRET_KEY handling, session/remember cookie flags, gated debug mode.
+- Phase 3: Removed fabricated analytics placeholder data; stubs redirect to real feature pages.
+- Phase 4: Replaced print() diagnostics with structured logging (logger 'kaze').
+- Phase 5: Legal files restored to canonical names LICENCE and TERMS_OF_SERVICE (were misnamed *- Copy.txt and not loading); LEGAL_VERSION 4.7.0; loader tries .txt fallback and logs missing files.
+
 v3.3.5 — Fixed missing trial route, snippet routes, error pages, markdown, Stripe currency env, and licence 3.3.5.
 
 v3.1.8 — Deep clean: removed duplicate response hook, Stripe table created before ALTER. Licence/TOS integrated (accept tick, stored version, gate, /licence /terms). OAuth Google/Yahoo/X/Microsoft. Cached legal text.

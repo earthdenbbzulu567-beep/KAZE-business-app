@@ -18,8 +18,8 @@
         <a href="{{ url_for('dashboard') }}"><button type="button">Open dashboard</button></a>
         <a href="{{ url_for('tutorial') }}"><button type="button" class="btn-secondary">Practical guide</button></a>
         {% else %}
-        <a href="{{ url_for('signup') }}"><button type="button">Get started — free</button></a>
-        <a href="{{ url_for('login') }}"><button type="button" class="btn-secondary">Log in</button></a>
+        <a href="{{ url_for('auth.signup') }}"><button type="button">Get started — free</button></a>
+        <a href="{{ url_for('auth.login') }}"><button type="button" class="btn-secondary">Log in</button></a>
         {% endif %}
     </div>
     <ul class="home-pills">
@@ -116,7 +116,7 @@
     {% if current_user.is_authenticated %}
     <a href="{{ url_for('dashboard') }}"><button type="button">Go to dashboard</button></a>
     {% else %}
-    <a href="{{ url_for('signup') }}"><button type="button">Create your account</button></a>
+    <a href="{{ url_for('auth.signup') }}"><button type="button">Create your account</button></a>
     {% endif %}
 </section>
 

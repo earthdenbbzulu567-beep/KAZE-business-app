@@ -32,6 +32,15 @@ import integrations
 import subscriptions
 import gateways
 import oauth_login
+import logging
+
+# --------------------- Logging ---------------------
+logger = logging.getLogger('kaze')
+if not logger.handlers:
+    _handler = logging.StreamHandler()
+    _handler.setFormatter(logging.Formatter('[%(asctime)s] %(levelname)s in %(module)s: %(message)s'))
+    logger.addHandler(_handler)
+    logger.setLevel(logging.INFO)
 
 # --------------------- Performance helpers ---------------------
 import time
@@ -50,8 +59,33 @@ def _cache_set(key, value):
 _APP_DIR = os.path.dirname(os.path.abspath(__file__))
 _TPL_DIR = os.path.join(_APP_DIR, 'templates') if os.path.isdir(os.path.join(_APP_DIR, 'templates')) else _APP_DIR
 app = Flask(__name__, template_folder=_TPL_DIR)
-app.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
-LEGAL_VERSION = '4.6.0'
+
+# --- Security: secret key ---
+# Prefer SECRET_KEY from the environment. A weak hardcoded fallback is refused
+# outside explicit development so production deploys cannot accidentally run
+# with the old default.
+_env_secret = (os.environ.get('SECRET_KEY') or '').strip()
+if _env_secret:
+    app.secret_key = _env_secret
+elif os.environ.get('FLASK_ENV') == 'development' or os.environ.get('KAZE_ALLOW_DEV_SECRET') == '1':
+    # Local-only fallback — never use this on a public host.
+    app.secret_key = 'dev-secret-key-change-in-production'
+    import sys
+    sys.stderr.write(
+        'WARNING: KAZE is using the insecure development secret key. '
+        'Set SECRET_KEY in the environment before any real deployment.\n'
+    )
+else:
+    # Generate a strong one-time key and warn. Sessions will not survive restarts
+    # until SECRET_KEY is set permanently.
+    app.secret_key = secrets.token_hex(32)
+    import sys
+    sys.stderr.write(
+        'WARNING: SECRET_KEY was not set. Generated a temporary key for this process. '
+        'Set a permanent SECRET_KEY environment variable and restart.\n'
+    )
+
+LEGAL_VERSION = '5.0.0'
 LEGAL_DIR = _APP_DIR
 _LEGAL_CACHE = {}
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
@@ -59,6 +93,17 @@ app.config['TEMPLATES_AUTO_RELOAD'] = False
 app.config['SESSION_REFRESH_EACH_REQUEST'] = False
 app.config['JSONIFY_PRETTYPRINT_REGULAR'] = False
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
+
+# --- Security: session & remember-me cookies ---
+app.config['SESSION_COOKIE_HTTPONLY'] = True
+app.config['SESSION_COOKIE_SAMESITE'] = 'Lax'
+# Set SESSION_COOKIE_SECURE=1 (or true) behind HTTPS. Default off so local http still works.
+app.config['SESSION_COOKIE_SECURE'] = (os.environ.get('SESSION_COOKIE_SECURE', '').lower() in ('1', 'true', 'yes'))
+app.config['REMEMBER_COOKIE_HTTPONLY'] = True
+app.config['REMEMBER_COOKIE_SAMESITE'] = 'Lax'
+app.config['REMEMBER_COOKIE_SECURE'] = app.config['SESSION_COOKIE_SECURE']
+# Optional: shorter permanent sessions
+# app.config['PERMANENT_SESSION_LIFETIME'] = timedelta(days=14)
 
 
 def _totp_new_secret():
@@ -103,7 +148,7 @@ def _needs_2fa(user):
 def _begin_2fa(user):
     session['pre_2fa_id'] = int(user['id'])
     session['pre_2fa_exp'] = time.time() + 300
-    return redirect(url_for('login_2fa'))
+    return redirect(url_for('auth.login_2fa'))
 
 def _otpauth_uri(secret, label):
     label = (label or 'user').replace(' ', '')[:40]
@@ -150,7 +195,12 @@ def timesince_filter(dt):
 # --------------------- Login setup ---------------------
 login_manager = LoginManager()
 login_manager.init_app(app)
-login_manager.login_view = 'login'
+login_manager.login_view = 'auth.login'
+
+# Phase 8: auth blueprint
+from auth_bp import auth_bp
+app.register_blueprint(auth_bp)
+
 
 
 @app.route('/favicon.ico')
@@ -290,9 +340,7 @@ def _err_413(err):
 @app.errorhandler(500)
 def _err_500(err):
     try:
-        import sys, traceback
-        sys.stderr.write('KAZE 500: %s\n' % (err,))
-        traceback.print_exc()
+        logger.exception('KAZE 500: %s', err)
     except Exception:
         pass
     return _error_body(500, 'Something went wrong', 'KAZE hit an error and rolled the request back. Try again.')
@@ -304,9 +352,7 @@ def _err_any(err):
     if isinstance(err, HTTPException):
         return _error_body(err.code or 500, err.name or 'Error', err.description or 'That request failed.')
     try:
-        import sys, traceback
-        sys.stderr.write('KAZE error: %s\n' % (err,))
-        traceback.print_exc()
+        logger.exception('KAZE error: %s', err)
     except Exception:
         pass
     try:
@@ -380,747 +426,32 @@ def _fast_headers(resp):
 _schema_ready = False
 
 def init_db():
+    """Apply schema migrations (Phase 7). Idempotent."""
     global _schema_ready
     if _schema_ready:
         return
-    conn = get_db()
-    cur = conn.cursor()
-    
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS users (
-            id SERIAL PRIMARY KEY,
-            username TEXT UNIQUE NOT NULL,
-            email TEXT UNIQUE NOT NULL,
-            password TEXT NOT NULL
-        )
-    ''')
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS role TEXT DEFAULT 'owner'")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS owner_id INTEGER REFERENCES users(id)")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_version TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS oauth_provider TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS oauth_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_secret TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_enabled INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE users ADD COLUMN IF NOT EXISTS totp_backup TEXT DEFAULT ''")
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS income (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            source TEXT NOT NULL,
-            amount REAL NOT NULL,
-            date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS expenses (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            name TEXT NOT NULL,
-            amount REAL NOT NULL,
-            category TEXT NOT NULL,
-            date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS documents (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            doc_type TEXT NOT NULL,
-            title TEXT NOT NULL,
-            client TEXT NOT NULL,
-            amount REAL,
-            date TEXT NOT NULL,
-            notes TEXT
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS cash_books (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            entry_type TEXT NOT NULL,
-            category TEXT NOT NULL,
-            description TEXT NOT NULL,
-            amount REAL NOT NULL,
-            date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS stock (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            product_name TEXT NOT NULL,
-            quantity REAL NOT NULL,
-            cost_price REAL NOT NULL,
-            selling_price REAL NOT NULL,
-            unit TEXT
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS customers (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            name TEXT NOT NULL,
-            email TEXT,
-            phone TEXT,
-            address TEXT,
-            notes TEXT
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS sales (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            stock_id INTEGER NOT NULL REFERENCES stock(id),
-            quantity_sold REAL NOT NULL,
-            selling_price_at_time REAL NOT NULL,
-            total_amount REAL NOT NULL,
-            profit REAL NOT NULL,
-            sale_date TEXT NOT NULL,
-            customer_name TEXT,
-            customer_email TEXT,
-            customer_id INTEGER REFERENCES customers(id)
-        )
-    ''')
-    cur.execute("ALTER TABLE sales ADD COLUMN IF NOT EXISTS customer_id INTEGER REFERENCES customers(id)")
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS settings (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
-            low_stock_threshold REAL DEFAULT 10,
-            email_notifications INTEGER DEFAULT 1,
-            notify_email TEXT,
-            theme TEXT DEFAULT 'dark',
-            font_family TEXT DEFAULT 'Inter',
-            font_size TEXT DEFAULT 'medium',
-            default_chart_type TEXT DEFAULT 'line',
-            animations_enabled INTEGER DEFAULT 1,
-            show_low_stock_widget INTEGER DEFAULT 1,
-            show_sales_trend INTEGER DEFAULT 1,
-            about_text TEXT DEFAULT '',
-            currency_code TEXT DEFAULT 'USD',
-            currency_symbol TEXT DEFAULT '$',
-            tax_rate REAL DEFAULT 0,
-            business_name TEXT DEFAULT '',
-            monthly_revenue_goal REAL DEFAULT 0,
-            tutorial_completed INTEGER DEFAULT 0
-        )
-    ''')
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS currency_code TEXT DEFAULT 'USD'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS currency_symbol TEXT DEFAULT '$'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS tax_rate REAL DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS business_name TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS monthly_revenue_goal REAL DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS tutorial_completed INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS accent_color TEXT DEFAULT '#2ecc71'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS density TEXT DEFAULT 'comfortable'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS items_per_page INTEGER DEFAULT 25")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS date_format TEXT DEFAULT 'YYYY-MM-DD'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS show_clock INTEGER DEFAULT 1")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS rounded_ui INTEGER DEFAULT 1")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS high_contrast INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS invoice_prefix TEXT DEFAULT 'INV'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS business_phone TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS business_address TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS fiscal_year_start INTEGER DEFAULT 1")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS number_decimals INTEGER DEFAULT 2")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS sidebar_collapsed INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS app_mode TEXT DEFAULT 'full'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS enabled_modules TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS ui_device TEXT DEFAULT 'auto'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS stripe_secret_key TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS stripe_publishable_key TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS stripe_webhook_secret TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS plan_tier TEXT DEFAULT 'ceo'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS plan_paid_rank INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS plan_started_at TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS plan_expires_at TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS grace_expires_at TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS stripe_subscription_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS stripe_customer_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS subscription_status TEXT DEFAULT 'none'")
-    # One-time migration: grandfathered users keep their highest paid tier forever.
-    cur.execute('''
-        UPDATE settings
-        SET plan_paid_rank = CASE plan_tier
-            WHEN 'founder' THEN 4
-            WHEN 'ceo' THEN 3
-            WHEN 'businessman_pro' THEN 3
-            WHEN 'businessman' THEN 2
-            WHEN 'entrepreneur_plus' THEN 2
-            WHEN 'entrepreneur' THEN 1
-            WHEN 'new_user_plus' THEN 1
-            ELSE 0
-        END
-        WHERE plan_paid_rank = 0
-          AND plan_tier IS NOT NULL
-          AND plan_tier != ''
-          AND plan_tier != 'new_user'
-    ''')
-    # Collapse legacy tier names into the new 5-tier set.
-    cur.execute('''
-        UPDATE settings
-        SET plan_tier = CASE plan_tier
-            WHEN 'new_user_plus' THEN 'entrepreneur'
-            WHEN 'entrepreneur_plus' THEN 'businessman'
-            WHEN 'businessman_pro' THEN 'ceo'
-            ELSE plan_tier
-        END
-        WHERE plan_tier IN ('new_user_plus', 'entrepreneur_plus', 'businessman_pro')
-    ''')
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS package_prices TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS flutterwave_public_key TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS flutterwave_secret_key TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS flutterwave_webhook_hash TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS paypal_client_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS paypal_secret TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS paypal_mode TEXT DEFAULT 'sandbox'")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS bank_name TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS bank_account_name TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS bank_account_number TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS bank_branch TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS alpha_vantage_key TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS trial_started INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS trial_ends TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS trial_days INTEGER DEFAULT 0")
-
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS stripe_payments (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            kind TEXT NOT NULL,
-            record_id INTEGER DEFAULT 0,
-            amount REAL NOT NULL DEFAULT 0,
-            currency TEXT DEFAULT 'USD',
-            status TEXT NOT NULL DEFAULT 'pending',
-            checkout_id TEXT DEFAULT '',
-            payment_intent TEXT DEFAULT '',
-            title TEXT DEFAULT '',
-            created_date TEXT NOT NULL,
-            paid_date TEXT DEFAULT ''
-        )
-    ''')
-
-    cur.execute("ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS provider TEXT DEFAULT 'stripe'")
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_stripe_user ON stripe_payments (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_stripe_checkout ON stripe_payments (checkout_id)')
-
-    # User activity log (for tracking logins)
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS user_activity (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            username TEXT NOT NULL,
-            login_time TEXT NOT NULL,
-            ip_address TEXT
-        )
-    ''')
-    # SWOT
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS swot_analyses (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            title TEXT NOT NULL,
-            strengths TEXT,
-            weaknesses TEXT,
-            opportunities TEXT,
-            threats TEXT,
-            created_date TEXT NOT NULL
-        )
-    ''')
-    # Business plan
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS business_plans (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL UNIQUE REFERENCES users(id),
-            business_name TEXT DEFAULT '',
-            mission TEXT DEFAULT '',
-            products_services TEXT DEFAULT '',
-            target_market TEXT DEFAULT '',
-            marketing_strategy TEXT DEFAULT '',
-            operations_plan TEXT DEFAULT '',
-            financial_plan TEXT DEFAULT '',
-            goals TEXT DEFAULT '',
-            updated_date TEXT
-        )
-    ''')
-    # Recurring
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS recurring_items (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            item_type TEXT NOT NULL,
-            name TEXT NOT NULL,
-            amount REAL NOT NULL,
-            category TEXT DEFAULT '',
-            client TEXT DEFAULT '',
-            frequency TEXT NOT NULL DEFAULT 'monthly',
-            next_run_date TEXT NOT NULL,
-            active INTEGER DEFAULT 1,
-            created_date TEXT NOT NULL
-        )
-    ''')
-    # Suppliers
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS suppliers (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            name TEXT NOT NULL,
-            email TEXT DEFAULT '',
-            phone TEXT DEFAULT '',
-            address TEXT DEFAULT '',
-            notes TEXT DEFAULT ''
-        )
-    ''')
-    # Purchase orders
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS purchase_orders (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            supplier_id INTEGER REFERENCES suppliers(id),
-            item_description TEXT NOT NULL,
-            quantity REAL NOT NULL,
-            unit_cost REAL NOT NULL,
-            total_cost REAL NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending',
-            order_date TEXT NOT NULL,
-            expected_date TEXT DEFAULT '',
-            stock_id INTEGER REFERENCES stock(id)
-        )
-    ''')
-    # Budgets
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS budgets (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            category TEXT NOT NULL,
-            monthly_limit REAL NOT NULL,
-            created_date TEXT NOT NULL,
-            UNIQUE(user_id, category)
-        )
-    ''')
-    # Notifications
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS notifications (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            message TEXT NOT NULL,
-            category TEXT DEFAULT 'info',
-            is_read INTEGER DEFAULT 0,
-            created_date TEXT NOT NULL
-        )
-    ''')
-    # ─── NEW: Activities table ───
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS activities (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            username TEXT NOT NULL,
-            action TEXT NOT NULL,
-            details TEXT,
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS tasks (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            title TEXT NOT NULL,
-            notes TEXT DEFAULT '',
-            priority TEXT NOT NULL DEFAULT 'medium',
-            due_date TEXT DEFAULT '',
-            done INTEGER DEFAULT 0,
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS notes (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            title TEXT NOT NULL,
-            body TEXT DEFAULT '',
-            created_date TEXT NOT NULL,
-            updated_date TEXT NOT NULL
-        )
-    ''')
-
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS bookkeeping_docs (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            kind TEXT NOT NULL,
-            title TEXT NOT NULL,
-            party TEXT DEFAULT '',
-            reference TEXT DEFAULT '',
-            doc_date TEXT NOT NULL,
-            amount REAL DEFAULT 0,
-            status TEXT DEFAULT 'draft',
-            notes TEXT DEFAULT '',
-            line_items TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute("ALTER TABLE stock ADD COLUMN IF NOT EXISTS sku TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE stock ADD COLUMN IF NOT EXISTS category TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE sales ADD COLUMN IF NOT EXISTS discount REAL DEFAULT 0")
-    cur.execute("ALTER TABLE sales ADD COLUMN IF NOT EXISTS sale_notes TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE sales ADD COLUMN IF NOT EXISTS payment_method TEXT DEFAULT 'cash'")
-    cur.execute("""
-        CREATE TABLE IF NOT EXISTS day_closes (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            close_date TEXT NOT NULL,
-            opening_float REAL DEFAULT 0,
-            counted_cash REAL DEFAULT 0,
-            expected_cash REAL DEFAULT 0,
-            cash_sales REAL DEFAULT 0,
-            other_sales REAL DEFAULT 0,
-            cash_in REAL DEFAULT 0,
-            cash_out REAL DEFAULT 0,
-            variance REAL DEFAULT 0,
-            notes TEXT DEFAULT '',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            UNIQUE(user_id, close_date)
-        )
-    """)
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS journal_entries (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            book TEXT NOT NULL,
-            entry_date TEXT NOT NULL,
-            reference TEXT DEFAULT '',
-            account TEXT NOT NULL,
-            particulars TEXT DEFAULT '',
-            debit REAL DEFAULT 0,
-            credit REAL DEFAULT 0,
-            created_date TEXT NOT NULL
-        )
-    ''')
-
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS services (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            name TEXT NOT NULL,
-            category TEXT NOT NULL DEFAULT 'Other',
-            description TEXT DEFAULT '',
-            duration_minutes INTEGER DEFAULT 60,
-            price REAL NOT NULL DEFAULT 0,
-            active INTEGER DEFAULT 1,
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS service_sessions (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            service_id INTEGER REFERENCES services(id),
-            customer_id INTEGER REFERENCES customers(id),
-            customer_name TEXT DEFAULT '',
-            session_date TEXT NOT NULL,
-            session_time TEXT DEFAULT '',
-            duration_minutes INTEGER DEFAULT 60,
-            price REAL NOT NULL DEFAULT 0,
-            status TEXT NOT NULL DEFAULT 'booked',
-            payment_method TEXT DEFAULT 'cash',
-            notes TEXT DEFAULT '',
-            income_id INTEGER,
-            stripe_checkout_id TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS bank_accounts (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            name TEXT NOT NULL,
-            bank_name TEXT DEFAULT '',
-            account_no TEXT DEFAULT '',
-            account_type TEXT DEFAULT 'Current',
-            opening_balance REAL DEFAULT 0,
-            notes TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS bank_transactions (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            account_id INTEGER REFERENCES bank_accounts(id),
-            tx_date TEXT NOT NULL,
-            kind TEXT NOT NULL DEFAULT 'in',
-            amount REAL NOT NULL DEFAULT 0,
-            counterparty TEXT DEFAULT '',
-            reference TEXT DEFAULT '',
-            category TEXT DEFAULT '',
-            notes TEXT DEFAULT '',
-            linked_cashbook_id INTEGER
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS investments (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            name TEXT NOT NULL,
-            asset_type TEXT DEFAULT 'Other',
-            quantity REAL DEFAULT 1,
-            unit_cost REAL DEFAULT 0,
-            current_price REAL DEFAULT 0,
-            bought_date TEXT DEFAULT '',
-            notes TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS shop_listings (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            title TEXT NOT NULL,
-            kind TEXT DEFAULT 'Custom',
-            source_id INTEGER DEFAULT 0,
-            price REAL DEFAULT 0,
-            published INTEGER DEFAULT 1,
-            description TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS shop_orders (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            listing_id INTEGER REFERENCES shop_listings(id),
-            buyer TEXT DEFAULT '',
-            qty REAL DEFAULT 1,
-            amount REAL DEFAULT 0,
-            status TEXT DEFAULT 'pending',
-            order_date TEXT NOT NULL,
-            notes TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS market_channels (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            name TEXT NOT NULL,
-            kind TEXT DEFAULT 'Other',
-            monthly_revenue REAL DEFAULT 0,
-            notes TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS market_valuations (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL REFERENCES users(id),
-            as_of TEXT NOT NULL,
-            method TEXT DEFAULT 'blended',
-            multiple REAL DEFAULT 0,
-            revenue_base REAL DEFAULT 0,
-            asset_base REAL DEFAULT 0,
-            estimated_value REAL DEFAULT 0,
-            notes TEXT DEFAULT '',
-            created_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_bank_acct_user ON bank_accounts (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_bank_tx_user ON bank_transactions (user_id, tx_date)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_invest_user ON investments (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_shop_list_user ON shop_listings (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_shop_ord_user ON shop_orders (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_market_ch_user ON market_channels (user_id)')
-    cur.execute("ALTER TABLE investments ADD COLUMN IF NOT EXISTS ticker TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS flutterwave_tx_ref TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE shop_orders ADD COLUMN IF NOT EXISTS flutterwave_tx_id TEXT DEFAULT ''")
-
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_services_user ON services (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_sessions_user_date ON service_sessions (user_id, session_date)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_sales_user_date ON sales (user_id, sale_date)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_expenses_user_date ON expenses (user_id, date)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_income_user_date ON income (user_id, date)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_cash_user ON cash_books (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_stock_user ON stock (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_customers_user ON customers (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_activities_user ON activities (user_id, created_at DESC)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_notifications_unread ON notifications (user_id, is_read)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_journal_user_book ON journal_entries (user_id, book)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_bookdocs_user ON bookkeeping_docs (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_settings_user ON settings (user_id)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_recurring_due ON recurring_items (user_id, active, next_run_date)')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_users_id ON users (id)')
-    cur.execute("ALTER TABLE service_sessions ADD COLUMN IF NOT EXISTS stripe_checkout_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE bookkeeping_docs ADD COLUMN IF NOT EXISTS stripe_checkout_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE sales ADD COLUMN IF NOT EXISTS stripe_checkout_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE purchase_orders ADD COLUMN IF NOT EXISTS received_date TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE bank_transactions ADD COLUMN IF NOT EXISTS reconciled INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE bank_transactions ADD COLUMN IF NOT EXISTS reconciled_date TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE tasks ADD COLUMN IF NOT EXISTS blocker_note TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE bookkeeping_docs ADD COLUMN IF NOT EXISTS approval_status TEXT DEFAULT 'none'")
-    cur.execute("ALTER TABLE bookkeeping_docs ADD COLUMN IF NOT EXISTS approval_notes TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE bookkeeping_docs ADD COLUMN IF NOT EXISTS approved_by TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE bookkeeping_docs ADD COLUMN IF NOT EXISTS approved_at TEXT DEFAULT ''")
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS settings_audit (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            field_name TEXT NOT NULL,
-            old_value TEXT DEFAULT '',
-            new_value TEXT DEFAULT '',
-            changed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    ''')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_settings_audit_user ON settings_audit (user_id, changed_at DESC)')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS whatsapp_templates (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            name TEXT NOT NULL,
-            body TEXT NOT NULL,
-            created_date TEXT NOT NULL,
-            updated_date TEXT NOT NULL
-        )
-    ''')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_whatsapp_templates_user ON whatsapp_templates (user_id)')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS whatsapp_messages (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            customer_id INTEGER,
-            phone TEXT NOT NULL,
-            body TEXT DEFAULT '',
-            sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    ''')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_whatsapp_messages_user ON whatsapp_messages (user_id, sent_at DESC)')
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS score_snapshots (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            snapshot_date TEXT NOT NULL,
-            overall_score INTEGER NOT NULL,
-            trend_score INTEGER DEFAULT 0,
-            margin_score INTEGER DEFAULT 0,
-            stock_score INTEGER DEFAULT 0,
-            cash_score INTEGER DEFAULT 0,
-            retention_score INTEGER DEFAULT 0,
-            UNIQUE(user_id, snapshot_date)
-        )
-    ''')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_score_snapshots_user ON score_snapshots (user_id, snapshot_date DESC)')
-
-    # bookkeeping_doc_versions + trigger (auto-snapshot every mutation)
-    cur.execute('''
-        CREATE TABLE IF NOT EXISTS bookkeeping_doc_versions (
-            id SERIAL PRIMARY KEY,
-            user_id INTEGER NOT NULL,
-            doc_id INTEGER NOT NULL,
-            version_number INTEGER NOT NULL,
-            kind TEXT DEFAULT '',
-            title TEXT DEFAULT '',
-            party TEXT DEFAULT '',
-            reference TEXT DEFAULT '',
-            doc_date TEXT DEFAULT '',
-            amount REAL DEFAULT 0,
-            status TEXT DEFAULT '',
-            approval_status TEXT DEFAULT 'none',
-            approval_notes TEXT DEFAULT '',
-            notes TEXT DEFAULT '',
-            line_items TEXT DEFAULT '',
-            snapshot_reason TEXT DEFAULT '',
-            snapshot_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    ''')
-    cur.execute('CREATE INDEX IF NOT EXISTS idx_bdv_user_doc ON bookkeeping_doc_versions (user_id, doc_id, version_number DESC)')
-    cur.execute("ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS stripe_fee REAL DEFAULT 0")
-    cur.execute("ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS stripe_net REAL DEFAULT 0")
-    cur.execute("ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS stripe_fee_currency TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS stripe_fee_fetched_at TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE stripe_payments ADD COLUMN IF NOT EXISTS invoice_id TEXT DEFAULT ''")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS developer_mode_enabled INTEGER DEFAULT 0")
-    cur.execute("ALTER TABLE settings ADD COLUMN IF NOT EXISTS developer_mode_enabled INTEGER DEFAULT 0")
-    cur.execute("CREATE INDEX IF NOT EXISTS idx_stripe_invoice ON stripe_payments (user_id, invoice_id)")
-    cur.execute('''
-        CREATE OR REPLACE FUNCTION kaze_snapshot_bookkeeping_doc() RETURNS TRIGGER AS $$
-        DECLARE
-            v_user_id INTEGER;
-            v_doc_id INTEGER;
-            v_next_version INTEGER;
-            v_reason TEXT;
-        BEGIN
-            IF TG_OP = 'DELETE' THEN
-                v_user_id := OLD.user_id;
-                v_doc_id := OLD.id;
-                v_reason := 'deleted';
-                INSERT INTO bookkeeping_doc_versions (
-                    user_id, doc_id, version_number, kind, title, party, reference,
-                    doc_date, amount, status, approval_status, approval_notes,
-                    notes, line_items, snapshot_reason
-                ) VALUES (
-                    v_user_id, v_doc_id, 0,
-                    COALESCE(OLD.kind, ''), COALESCE(OLD.title, ''), COALESCE(OLD.party, ''),
-                    COALESCE(OLD.reference, ''), COALESCE(OLD.doc_date, ''),
-                    COALESCE(OLD.amount, 0), COALESCE(OLD.status, ''),
-                    COALESCE(OLD.approval_status, 'none'), COALESCE(OLD.approval_notes, ''),
-                    COALESCE(OLD.notes, ''), COALESCE(OLD.line_items, ''), v_reason
-                );
-                RETURN OLD;
-            ELSE
-                v_user_id := NEW.user_id;
-                v_doc_id := NEW.id;
-                v_reason := LOWER(TG_OP);
-                SELECT COALESCE(MAX(version_number), 0) + 1 INTO v_next_version
-                FROM bookkeeping_doc_versions
-                WHERE user_id = v_user_id AND doc_id = v_doc_id
-                  AND snapshot_reason != 'deleted';
-                INSERT INTO bookkeeping_doc_versions (
-                    user_id, doc_id, version_number, kind, title, party, reference,
-                    doc_date, amount, status, approval_status, approval_notes,
-                    notes, line_items, snapshot_reason
-                ) VALUES (
-                    v_user_id, v_doc_id, v_next_version,
-                    COALESCE(NEW.kind, ''), COALESCE(NEW.title, ''), COALESCE(NEW.party, ''),
-                    COALESCE(NEW.reference, ''), COALESCE(NEW.doc_date, ''),
-                    COALESCE(NEW.amount, 0), COALESCE(NEW.status, ''),
-                    COALESCE(NEW.approval_status, 'none'), COALESCE(NEW.approval_notes, ''),
-                    COALESCE(NEW.notes, ''), COALESCE(NEW.line_items, ''), v_reason
-                );
-                RETURN NEW;
-            END IF;
-        END;
-        $$ LANGUAGE plpgsql
-    ''')
-    cur.execute('DROP TRIGGER IF EXISTS trg_kaze_snapshot_bookkeeping ON bookkeeping_docs')
-    cur.execute('''
-        CREATE TRIGGER trg_kaze_snapshot_bookkeeping
-        AFTER INSERT OR UPDATE OR DELETE ON bookkeeping_docs
-        FOR EACH ROW EXECUTE FUNCTION kaze_snapshot_bookkeeping_doc()
-    ''')
-
-    conn.commit()
-    cur.close()
-    conn.close()
+    import migrations as _migrations
+    _migrations.run(get_db)
     _schema_ready = True
 
 
 def ensure_db():
-    """Create tables once. A slow database must not stop the process from listening."""
+    """Create/upgrade tables once. A slow database must not stop the process from listening."""
     if _schema_ready:
         return True
     try:
         init_db()
         return True
     except Exception as exc:
-        print('KAZE schema init deferred: %s' % exc)
+        logger.warning('KAZE schema init deferred: %s', exc)
         return False
+
 
 
 try:
     ensure_db()
 except Exception as exc:
-    print('KAZE boot continued without schema: %s' % exc)
+    logger.warning('KAZE boot continued without schema: %s', exc)
 
 _EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
@@ -1749,7 +1080,7 @@ def multi_add(kind):
         except Exception:
             pass
         flash('Could not save the rows. Check the numbers and try again.', 'danger')
-        print('multi_add error:', exc)
+        logger.exception('multi_add error: %s', exc)
         return redirect(url_for('dashboard'))
     finally:
         try:
@@ -2461,10 +1792,10 @@ def _apply_app_mode():
     except Exception:
         return
     if path not in ('/logout', '/licence', '/terms', '/legal/accept') and request.endpoint not in (
-        'legal_accept', 'legal_licence', 'legal_terms', 'logout',
+        'auth.legal_accept', 'auth.legal_licence', 'auth.legal_terms', 'auth.logout',
     ):
         if not _licence_ok(getattr(current_user, 'db_id', None)):
-            return redirect(url_for('legal_accept'))
+            return redirect(url_for('auth.legal_accept'))
     g.app_mode = ((row.get('app_mode') if row else None) or 'full')
     g.live_modules = resolve_live_modules(row)
     ep = request.endpoint
@@ -2499,10 +1830,10 @@ def send_email(to_email, subject, body):
     from_email = (os.environ.get('MAIL_USERNAME') or '').strip()
     password = os.environ.get('MAIL_PASSWORD') or os.environ.get('MAIL_APP_PASSWORD')
     if not to_email or '@' not in to_email:
-        print("Email error: no destination address")
+        logger.warning("Email error: no destination address")
         return False
     if not from_email or not password:
-        print("Email error: MAIL_USERNAME/MAIL_PASSWORD environment variables are not set")
+        logger.warning("Email error: MAIL_USERNAME/MAIL_PASSWORD environment variables are not set")
         return False
     msg = MIMEText(body, _charset='utf-8')
     msg['Subject'] = subject
@@ -2521,7 +1852,7 @@ def send_email(to_email, subject, body):
         server.quit()
         return True
     except Exception as e:
-        print("Email error: {}".format(e))
+        logger.exception("Email error: %s", e)
         return False
 
 def _legal_text(kind='licence'):
@@ -2529,11 +1860,20 @@ def _legal_text(kind='licence'):
     cached = _LEGAL_CACHE.get(name)
     if cached is not None:
         return cached
-    path = os.path.join(LEGAL_DIR, name)
-    try:
-        with open(path, 'r', encoding='utf-8') as fh:
-            text = fh.read()
-    except Exception:
+    candidates = [
+        os.path.join(LEGAL_DIR, name),
+        os.path.join(LEGAL_DIR, name + '.txt'),
+    ]
+    text = None
+    for path in candidates:
+        try:
+            with open(path, 'r', encoding='utf-8') as fh:
+                text = fh.read()
+            break
+        except Exception:
+            continue
+    if text is None:
+        logger.warning('Legal file missing for %s (tried %s)', name, candidates)
         text = 'Legal file missing. Contact Ephraim Zulu / KAZE Traders.'
     _LEGAL_CACHE[name] = text
     return text
@@ -2836,44 +2176,7 @@ def index():
         from flask import redirect as _rd
         return _rd('/login')
 
-@app.route('/signup', methods=['GET', 'POST'])
-def signup():
-    if request.method == 'POST':
-        username, e1 = _clean_text('username', max_len=40, label='username')
-        email, e2 = _clean_email('email', required=True)
-        password = request.form.get('password') or ''
-        if _reject((username, e1), (email, e2)):
-            return render_template('signup.html')
-        if len(password) < 6:
-            flash('Password must be at least 6 characters.', 'danger')
-            return render_template('signup.html')
-        hashed = generate_password_hash(password)
-        conn = get_db()
-        cur = conn.cursor()
-        try:
-            if request.form.get('accept_terms') != 'on':
-                flash('You must accept the licence and terms of service.', 'danger')
-                return render_template('signup.html')
-            cur.execute('INSERT INTO users (username, email, password) VALUES (%s, %s, %s) RETURNING id',
-                        (username, email, hashed))
-            created = cur.fetchone() or {}
-            new_id = created.get('id')
-            if new_id:
-                cur.execute(
-                    'UPDATE users SET terms_accepted=1, terms_version=%s, terms_accepted_at=%s WHERE id=%s',
-                    (LEGAL_VERSION, datetime.now().strftime('%Y-%m-%d %H:%M:%S'), new_id),
-                )
-            conn.commit()
-            flash('Account created! Please log in.', 'success')
-            return redirect(url_for('login'))
-        except psycopg2.IntegrityError:
-            conn.rollback()
-            flash('Username or email already exists. Try another.', 'danger')
-        finally:
-            cur.close()
-            conn.close()
-    return render_template('signup.html')
-
+# Phase 8: signup moved to auth_bp
 def _complete_local_login(user):
     login_user(User(user['id'], user['username'], user['email'], user.get('role'), user.get('owner_id')))
     try:
@@ -2890,7 +2193,7 @@ def _complete_local_login(user):
         cur.close()
         conn.close()
     except Exception as exc:
-        print('Activity log error:', exc)
+        logger.warning('Activity log error: %s', exc)
     return redirect(url_for('dashboard'))
 
 
@@ -2938,155 +2241,13 @@ def _oauth_find_or_create(provider, profile):
     return user, 'created'
 
 
-@app.route('/licence')
-def legal_licence():
-    return render_template('legal.html', title='Licence', legal_text=_legal_text('licence'), legal_version=LEGAL_VERSION)
-
-
-@app.route('/terms')
-def legal_terms():
-    return render_template('legal.html', title='Terms of Service', legal_text=_legal_text('terms'), legal_version=LEGAL_VERSION)
-
-
-@app.route('/legal/accept', methods=['GET', 'POST'])
-@login_required
-def legal_accept():
-    if request.method == 'POST':
-        if request.form.get('accept_terms') != 'on':
-            flash('Tick the box to accept the licence and terms.', 'danger')
-            return render_template('legal_accept.html', legal_version=LEGAL_VERSION, legal_text=_legal_text('licence'))
-        _stamp_licence(current_user.db_id)
-        flash('Licence and terms accepted (version {}).'.format(LEGAL_VERSION), 'success')
-        return redirect(url_for('dashboard'))
-    return render_template('legal_accept.html', legal_version=LEGAL_VERSION, legal_text=_legal_text('licence'))
-
-
-@app.route('/login/<provider>')
-def oauth_start(provider):
-    from flask import session
-    provider = (provider or '').strip().lower()
-    if provider not in oauth_login.PROVIDERS:
-        flash('That sign-in method is not supported.', 'danger')
-        return redirect(url_for('login'))
-    if not oauth_login.ready(provider):
-        flash('{} sign-in is not configured yet.'.format(oauth_login.PROVIDERS[provider]['label']), 'danger')
-        return redirect(url_for('login'))
-    state = secrets.token_urlsafe(24)
-    verifier = challenge = None
-    if oauth_login.PROVIDERS[provider].get('pkce'):
-        verifier, challenge = oauth_login.make_pkce()
-    session['oauth_state'] = state
-    session['oauth_provider'] = provider
-    session['oauth_verifier'] = verifier or ''
-    redirect_uri = url_for('oauth_callback', provider=provider, _external=True)
-    dest = oauth_login.authorize_url(provider, redirect_uri, state, challenge)
-    if not dest:
-        flash('Could not start {} sign-in.'.format(oauth_login.PROVIDERS[provider]['label']), 'danger')
-        return redirect(url_for('login'))
-    return redirect(dest)
-
-
-@app.route('/auth/callback/<provider>')
-def oauth_callback(provider):
-    from flask import session
-    provider = (provider or '').strip().lower()
-    if provider not in oauth_login.PROVIDERS:
-        flash('That sign-in method is not supported.', 'danger')
-        return redirect(url_for('login'))
-    if request.args.get('error'):
-        flash('{} sign-in was cancelled or refused.'.format(oauth_login.PROVIDERS[provider]['label']), 'info')
-        return redirect(url_for('login'))
-    if (request.args.get('state') or '') != (session.get('oauth_state') or '') or session.get('oauth_provider') != provider:
-        flash('Sign-in state did not match. Try again.', 'danger')
-        return redirect(url_for('login'))
-    code = (request.args.get('code') or '').strip()
-    if not code:
-        flash('No authorisation code came back.', 'danger')
-        return redirect(url_for('login'))
-    redirect_uri = url_for('oauth_callback', provider=provider, _external=True)
-    token, err = oauth_login.exchange_code(provider, code, redirect_uri, session.get('oauth_verifier') or None)
-    session.pop('oauth_state', None)
-    session.pop('oauth_verifier', None)
-    if err or not token:
-        flash(err or 'Could not finish sign-in.', 'danger')
-        return redirect(url_for('login'))
-    profile, err = oauth_login.fetch_profile(provider, token.get('access_token') or '')
-    if err or not profile:
-        flash(err or 'Could not read the provider profile.', 'danger')
-        return redirect(url_for('login'))
-    try:
-        user, created = _oauth_find_or_create(provider, profile)
-    except Exception as exc:
-        print('oauth user error', exc)
-        flash('Could not open a KAZE login from that account.', 'danger')
-        return redirect(url_for('login'))
-    if created:
-        flash('Welcome. Your {} account is linked to KAZE.'.format(oauth_login.PROVIDERS[provider]['label']), 'success')
-    else:
-        flash('Signed in with {}.'.format(oauth_login.PROVIDERS[provider]['label']), 'success')
-    if _needs_2fa(user):
-        return _begin_2fa(user)
-    return _complete_local_login(user)
-
-
-@app.route('/login', methods=['GET', 'POST'])
-def login():
-    if request.method == 'POST':
-        login_input = (request.form.get('login_input') or '').strip()
-        password = request.form.get('password') or ''
-        user = None
-        if login_input and password:
-            try:
-                conn = get_db()
-                cur = conn.cursor()
-                cur.execute('SELECT * FROM users WHERE username = %s OR email = %s', (login_input, login_input))
-                user = cur.fetchone()
-                cur.close(); conn.close()
-            except Exception:
-                flash('KAZE could not reach the database. Try again in a moment.', 'danger')
-                return render_template('login.html')
-        if user and check_password_hash(user['password'], password):
-            if _needs_2fa(user):
-                return _begin_2fa(user)
-            return _complete_local_login(user)
-        flash('Invalid credentials', 'danger')
-    return render_template('login.html')
-
-
-@app.route('/login/2fa', methods=['GET', 'POST'])
-def login_2fa():
-    uid = session.get('pre_2fa_id')
-    exp = float(session.get('pre_2fa_exp') or 0)
-    if not uid or exp < time.time():
-        session.pop('pre_2fa_id', None)
-        flash('The sign-in check expired. Log in again.', 'info')
-        return redirect(url_for('login'))
-    if request.method == 'POST':
-        code = (request.form.get('code') or '').strip()
-        conn = get_db(); cur = conn.cursor()
-        cur.execute('SELECT * FROM users WHERE id=%s', (uid,))
-        user = cur.fetchone()
-        if not user or not _needs_2fa(user):
-            cur.close(); conn.close()
-            session.pop('pre_2fa_id', None)
-            flash('Two-factor is not on for that account.', 'danger')
-            return redirect(url_for('login'))
-        ok = _totp_ok(user.get('totp_secret'), code)
-        if not ok:
-            ok, left = _backup_take(user.get('totp_backup') or '', code)
-            if ok:
-                cur.execute('UPDATE users SET totp_backup=%s WHERE id=%s', (left, uid))
-                conn.commit()
-        cur.close(); conn.close()
-        if not ok:
-            flash('That code is not valid.', 'danger')
-            return render_template('login_2fa.html')
-        session.pop('pre_2fa_id', None)
-        session.pop('pre_2fa_exp', None)
-        return _complete_local_login(user)
-    return render_template('login_2fa.html')
-
-
+# Phase 8: legal_licence moved to auth_bp
+# Phase 8: legal_terms moved to auth_bp
+# Phase 8: legal_accept moved to auth_bp
+# Phase 8: oauth_start moved to auth_bp
+# Phase 8: oauth_callback moved to auth_bp
+# Phase 8: login moved to auth_bp
+# Phase 8: login_2fa moved to auth_bp
 @app.route('/settings/2fa/start', methods=['POST'])
 @login_required
 def twofa_start():
@@ -3323,12 +2484,7 @@ def delete_doc(id):
     flash('Document deleted.', 'success')
     return redirect(url_for('docs'))
 
-@app.route('/logout')
-@login_required
-def logout():
-    logout_user()
-    return redirect(url_for('index'))
-
+# Phase 8: logout moved to auth_bp
 # ======================== Customers ========================
 
 @app.route('/customers')
@@ -3720,7 +2876,7 @@ def stock_bulk():
         except Exception:
             pass
         flash('Bulk stock action failed. Nothing was changed.', 'danger')
-        print('stock_bulk:', exc)
+        logger.exception('stock_bulk: %s', exc)
     finally:
         try:
             cur.close()
@@ -3788,7 +2944,7 @@ def sales_bulk():
         except Exception:
             pass
         flash('Bulk sales action failed. Nothing was changed.', 'danger')
-        print('sales_bulk:', exc)
+        logger.exception('sales_bulk: %s', exc)
     finally:
         try:
             cur.close()
@@ -3852,7 +3008,7 @@ def customers_bulk():
         except Exception:
             pass
         flash('Bulk customer action failed. Nothing was changed.', 'danger')
-        print('customers_bulk:', exc)
+        logger.exception('customers_bulk: %s', exc)
     finally:
         try:
             cur.close()
@@ -3916,7 +3072,7 @@ def services_bulk():
         except Exception:
             pass
         flash('Bulk services action failed.', 'danger')
-        print('services_bulk:', exc)
+        logger.exception('services_bulk: %s', exc)
     finally:
         try:
             cur.close()
@@ -3977,7 +3133,7 @@ def sessions_bulk():
         except Exception:
             pass
         flash('Bulk sessions action failed.', 'danger')
-        print('sessions_bulk:', exc)
+        logger.exception('sessions_bulk: %s', exc)
     finally:
         try:
             cur.close()
@@ -4179,7 +3335,7 @@ def settings():
                          '(changed)' if n else '(cleared)'))
             cur.execute('RELEASE SAVEPOINT kaze_audit_sp')
         except Exception as exc:
-            print('settings audit error:', exc)
+            logger.warning('settings audit error: %s', exc)
             try:
                 cur.execute('ROLLBACK TO SAVEPOINT kaze_audit_sp')
             except Exception:
@@ -7726,7 +6882,7 @@ def tasks_bulk_complete():
         except Exception:
             pass
         flash('Task bulk action failed.', 'danger')
-        print('tasks_bulk:', exc)
+        logger.exception('tasks_bulk: %s', exc)
     finally:
         cur.close()
         conn.close()
@@ -8394,10 +7550,17 @@ def set_display_theme():
             conn.commit()
             cur.close()
             conn.close()
-        except Exception:
-            pass
+        except Exception as _theme_err:
+            logger.warning('Failed to persist theme preference: %s', _theme_err)
     resp = app.response_class(response='{"ok": true, "theme": "%s"}' % name, mimetype='application/json')
-    resp.set_cookie('kaze_theme', name, max_age=60 * 60 * 24 * 400, samesite='Lax')
+    # Theme cookie is readable by JS (localStorage is primary); still lock down SameSite + Secure.
+    resp.set_cookie(
+        'kaze_theme', name,
+        max_age=60 * 60 * 24 * 400,
+        samesite='Lax',
+        httponly=False,
+        secure=bool(app.config.get('SESSION_COOKIE_SECURE')),
+    )
     return resp
 
 
@@ -8535,8 +7698,8 @@ def _fulfill_stripe_payment(uid, kind, record_id, checkout_id, payment_intent, a
     conn.close()
     try:
         log_activity(uid, 'stripe', 'Stripe payment received', '{} #{}'.format(kind, record_id or ''))
-    except Exception:
-        pass
+    except Exception as _act_err:
+        logger.warning('Failed to log stripe activity: %s', _act_err)
 
 
 def _record_payment(uid, kind, record_id, amount, title, checkout_id, provider='stripe'):
@@ -8791,8 +7954,8 @@ def stripe_pay_success():
             except (TypeError, ValueError):
                 session_user_id = 0
             if not session_user_id or session_user_id != int(current_user.id):
-                print('stripe success: session %s does not belong to user %s'
-                      % (session_id, current_user.id))
+                logger.warning('stripe success: session %s does not belong to user %s',
+                              session_id, current_user.id)
                 flash('That payment belongs to a different account.', 'danger')
                 return redirect(url_for('payments'))
             kind = meta.get('kind') or 'custom'
@@ -8805,7 +7968,7 @@ def stripe_pay_success():
             if (sess.get('payment_status') or '') == 'paid':
                 _fulfill_stripe_payment(current_user.id, kind, record_id, session_id, intent, amount)
         except Exception as exc:
-            print('stripe success retrieve:', exc)
+            logger.exception('stripe success retrieve: %s', exc)
     flash('Payment received. Thank you.', 'success')
     if kind == 'session':
         return redirect(url_for('services'))
@@ -8884,7 +8047,7 @@ def stripe_webhook():
                         fcur.connection.commit()
                 fcur.close()
         except Exception as _fee_err:
-            print('charge.succeeded fee capture error:', _fee_err)
+            logger.warning('charge.succeeded fee capture error: %s', _fee_err)
         return ('', 200)
     if etype in ('checkout.session.completed', 'checkout.session.async_payment_succeeded'):
         # Skip subscription checkouts — subscription lifecycle events
@@ -8919,7 +8082,7 @@ def stripe_webhook():
             )
             conn.commit(); cur.close(); conn.close()
         except Exception as exc:
-            print('stripe webhook expired:', exc)
+            logger.warning('stripe webhook expired: %s', exc)
     elif etype == 'charge.refunded':
         charge = event['data']['object']
         intent = charge.get('payment_intent') or ''
@@ -8933,7 +8096,7 @@ def stripe_webhook():
                 )
                 conn.commit(); cur.close(); conn.close()
             except Exception as exc:
-                print('stripe webhook refunded:', exc)
+                logger.warning('stripe webhook refunded: %s', exc)
     return ('', 200)
 
 
@@ -10503,7 +9666,7 @@ def health():
         conn.commit()
         snap_cur.close()
     except Exception as _snap_err:
-        print("health snapshot write error:", _snap_err)
+        logger.warning("health snapshot write error: %s", _snap_err)
     return render_template('health.html', score=final, status=status, components=components,
         sales=sales_30, low=low_sku, trend_pct=round(trend_pct, 1),
         margin_pct=margin_pct, months_covered=months_covered,
@@ -11007,7 +10170,8 @@ def bookkeeping_anomaly_scan():
 @app.route('/bookkeeping/duplicate-check')
 @login_required
 def bookkeeping_duplicate_check():
-    return render_template('cashbook.html', entries=[], duplicates=0)
+    # Stub removed — no fabricated duplicate counts.
+    return redirect(url_for('cashbook'))
 
 # --- ACCOUNTS (3 functions) ---
 @app.route('/accounts/integrity')
@@ -11023,7 +10187,8 @@ def accounts_integrity():
 @app.route('/accounts/trial-balance')
 @login_required
 def accounts_trial_balance():
-    return render_template('accounts.html', books=[], trial_balanced=True)
+    # Stub removed — no fabricated trial-balance flag.
+    return redirect(url_for('accounts'))
 
 # --- FORECAST (3 functions) ---
 @app.route('/forecast/scenarios')
@@ -11046,19 +10211,21 @@ def forecast_scenarios():
 @app.route('/health/priority')
 @login_required
 def health_priority():
+    # Real low-stock count only — no fabricated health score or impact points.
     conn = get_db(); cur = conn.cursor()
     cur.execute("SELECT COUNT(*) as low FROM stock WHERE user_id=%s AND quantity <= COALESCE((SELECT low_stock_threshold FROM settings WHERE user_id=%s),10)", (current_user.id, current_user.id))
     low = int((cur.fetchone() or {}).get('low') or 0)
     cur.close(); conn.close()
     actions = []
-    if low: actions.append({'action': f'Restock {low} items', 'impact': '+7'})
-    actions.append({'action': 'Review top margins', 'impact': '+4'})
-    return render_template('health.html', score=71, actions=actions)
+    if low:
+        actions.append({'action': f'Restock {low} low-stock item(s)'})
+    return render_template('health.html', actions=actions)
 
 
 @app.route('/collections/schedule')
 @login_required
 def collections_schedule():
+    # Real outstanding amounts only — no fabricated due dates.
     conn = get_db(); cur = conn.cursor()
     cur.execute("""
         SELECT c.name, COALESCE(SUM(s.total_amount),0) as out
@@ -11067,19 +10234,21 @@ def collections_schedule():
         ORDER BY out DESC LIMIT 8
     """, (current_user.id,))
     rows = cur.fetchall()
-    schedule = [{'name': r['name'], 'amount': r['out'], 'due': (datetime.today()+timedelta(days=2+i)).strftime('%Y-%m-%d')} for i,r in enumerate(rows)]
+    schedule = [{'name': r['name'], 'amount': r['out']} for r in rows]
     cur.close(); conn.close()
     return render_template('collections.html', owing=[], schedule=schedule)
 
 @app.route('/collections/aging')
 @login_required
 def collections_aging():
-    return render_template('collections.html', owing=[], aging={'0-30': 1200, '31-60': 450})
+    # Stub removed — no fabricated aging buckets.
+    return redirect(url_for('collections'))
 
 @app.route('/rfm/actions')
 @login_required
 def rfm_actions():
-    return render_template('rfm.html', customers=[], actions=['VIP: early access', 'At risk: 15% off'])
+    # Stub removed — no fabricated marketing actions.
+    return redirect(url_for('rfm'))
 
 
 
@@ -11087,16 +10256,18 @@ def rfm_actions():
 @app.route('/services/utilization')
 @login_required
 def services_utilization():
+    # Real booking counts only — no fabricated "idle" capacity of 15.
     conn = get_db(); cur = conn.cursor()
     cur.execute("SELECT sv.name, COUNT(ss.id) as booked FROM services sv LEFT JOIN service_sessions ss ON ss.service_id=sv.id WHERE sv.user_id=%s GROUP BY sv.id, sv.name LIMIT 8", (current_user.id,))
     rows = cur.fetchall()
     cur.close(); conn.close()
-    return render_template('services.html', services=[{'name':r['name'],'booked':r['booked'],'idle':max(0,15-r['booked'])} for r in rows], sessions=[])
+    return render_template('services.html', services=[{'name': r['name'], 'booked': r['booked']} for r in rows], sessions=[])
 
 @app.route('/services/yield')
 @login_required
 def services_yield():
-    return render_template('services.html', services=[], yield_note='Coaching highest revenue per hour')
+    # Stub removed — no fabricated yield notes.
+    return redirect(url_for('services'))
 
 
 @app.route('/day-close/variance')
@@ -11113,16 +10284,18 @@ def day_close_variance():
 @app.route('/suppliers/reliability')
 @login_required
 def suppliers_reliability():
+    # Real names only — no fabricated reliability scores.
     conn = get_db(); cur = conn.cursor()
     cur.execute("SELECT name FROM suppliers WHERE user_id=%s LIMIT 8", (current_user.id,))
     rows = cur.fetchall()
     cur.close(); conn.close()
-    return render_template('suppliers.html', suppliers=[{'name':r['name'],'score':80+(hash(r['name'])%15)} for r in rows])
+    return render_template('suppliers.html', suppliers=[{'name': r['name']} for r in rows])
 
 @app.route('/suppliers/lead-time')
 @login_required
 def suppliers_lead_time():
-    return render_template('suppliers.html', suppliers=[], lead='Average 3.5 days')
+    # Stub removed — no fabricated lead times.
+    return redirect(url_for('suppliers'))
 
 @app.route('/purchase-orders/autofill')
 @login_required
@@ -11204,7 +10377,8 @@ def investments_risk():
 @app.route('/investments/performance')
 @login_required
 def investments_performance():
-    return render_template('investments.html', holdings=[], return_pct=3.8)
+    # Stub removed — no fabricated return percentages.
+    return redirect(url_for('investments'))
 
 # --- GOALS / REPORTS / STATS / INSIGHTS (3 each) ---
 @app.route('/goals/velocity')
@@ -11215,23 +10389,27 @@ def goals_velocity():
 @app.route('/goals/milestones')
 @login_required
 def goals_milestones():
-    return render_template('goals.html', milestones=['25% by day 7','50% by day 14','75% by day 21'])
+    # Stub removed — no fabricated milestone schedule.
+    return redirect(url_for('goals'))
 
 
 @app.route('/reports/variance')
 @login_required
 def reports_variance():
-    return render_template('reports.html', variance='Sales +9% vs prior month')
+    # Stub removed — no fabricated variance text.
+    return redirect(url_for('reports'))
 
 @app.route('/stats/cohort')
 @login_required
 def stats_cohort():
-    return render_template('stats.html', cohort={'30d':71,'60d':44})
+    # Stub removed — no fabricated cohort numbers.
+    return redirect(url_for('stats'))
 
 @app.route('/stats/seasonality')
 @login_required
 def stats_seasonality():
-    return render_template('stats.html', seasonality='Weekends +28%')
+    # Stub removed — no fabricated seasonality text.
+    return redirect(url_for('stats'))
 
 @app.route('/insights/opportunities')
 @login_required
@@ -11261,7 +10439,8 @@ def tasks_blockers():
 @app.route('/tasks/priority')
 @login_required
 def tasks_priority():
-    return render_template('tasks.html', tasks=[], scored=True)
+    # Stub removed — no fabricated priority scoring flag.
+    return redirect(url_for('tasks'))
 
 @app.route('/notes/actions')
 @login_required
@@ -11298,7 +10477,8 @@ def reminders_context():
 @app.route('/reminders/escalation')
 @login_required
 def reminders_escalation():
-    return render_template('reminders.html', reminders=[], escalated=0)
+    # Stub removed — no fabricated escalation count.
+    return redirect(url_for('reminders'))
 
 @app.route('/team/permissions')
 @login_required
@@ -11314,7 +10494,8 @@ def team_permissions():
 @app.route('/team/activity')
 @login_required
 def team_activity():
-    return render_template('team.html', members=[], activity='Owner active today')
+    # Stub removed — no fabricated activity string.
+    return redirect(url_for('team'))
 
 @app.route('/settings/health')
 @login_required
@@ -11359,7 +10540,8 @@ def budgets_variance():
 @app.route('/budgets/alert')
 @login_required
 def budgets_alert():
-    return render_template('budgets.html', alert='Marketing at 82%')
+    # Stub removed — no fabricated budget alert percentages.
+    return redirect(url_for('budgets'))
 
 
 
@@ -11386,7 +10568,8 @@ def daily_compare():
 @app.route('/expense/outlier')
 @login_required
 def expense_outlier():
-    return render_template('expense_analytics.html', categories=[], outlier='Transport +35%')
+    # Stub removed — no fabricated expense outliers.
+    return redirect(url_for('expense_analytics'))
 
 
 @app.route('/business-man')
@@ -14030,4 +13213,6 @@ def payments_fees_reconcile_one(pay_id):
 
 
 if __name__ == '__main__':
-    app.run(debug=True)
+    # Never enable debug on a public host. Set FLASK_DEBUG=1 only for local work.
+    _debug = os.environ.get('FLASK_DEBUG', '').lower() in ('1', 'true', 'yes')
+    app.run(debug=_debug)

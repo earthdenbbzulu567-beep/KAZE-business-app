@@ -227,7 +227,7 @@ form[action*="stock_bulk"] > div:first-of-type input[type="number"] {
         <a href="{{ url_for('stock_valuation_pdf') }}" class="btn-secondary popup-trigger-btn" style="text-decoration:none;">Valuation PDF</a>
         <a href="{{ url_for('price_list') }}" class="btn-secondary popup-trigger-btn" style="text-decoration:none;">Price list PDF</a>
         <a href="{{ url_for('check_low_stock') }}" class="btn-secondary popup-trigger-btn" style="text-decoration:none;">Check Low Stock Now</a>
-        <a href="{{ url_for('reorder_low_stock') }}" class="btn-secondary popup-trigger-btn" style="text-decoration:none;" onclick="return confirm('Create draft purchase orders for every low-stock item?')">Reorder low stock</a>
+        <a href="{{ url_for('purchase_orders') }}" class="btn-secondary popup-trigger-btn" style="text-decoration:none;">Purchase orders</a>
         <button type="button" class="btn-secondary popup-trigger-btn" onclick="openModal('stockActionsModal')">⬇️ Export / Import</button>
     </div>
 </div>

@@ -15,11 +15,11 @@
         <button type="submit">Accept and continue</button>
     </form>
     <p style="text-align:center;margin-top:1rem;font-size:0.85rem;">
-        <a href="{{ url_for('legal_licence') }}">Open full licence</a>
+        <a href="{{ url_for('auth.legal_licence') }}">Open full licence</a>
         ·
-        <a href="{{ url_for('legal_terms') }}">Terms of Service</a>
+        <a href="{{ url_for('auth.legal_terms') }}">Terms of Service</a>
         ·
-        <a href="{{ url_for('logout') }}">Log out</a>
+        <a href="{{ url_for('auth.logout') }}">Log out</a>
     </p>
 </div>
 {% endblock %}

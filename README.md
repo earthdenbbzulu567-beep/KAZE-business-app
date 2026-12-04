@@ -33,3 +33,35 @@ Enable the Services module in Settings if you use Custom mode.
 Set STRIPE_SECRET_KEY and STRIPE_PUBLISHABLE_KEY on Render, or paste keys in Settings.
 Optional STRIPE_WEBHOOK_SECRET for `/webhooks/stripe` (event: checkout.session.completed).
 Currency follows Settings → currency code (USD, ZMW, ZAR, …).
+
+## Security (Phase 2)
+Required for any real deployment:
+- `SECRET_KEY` — long random string (e.g. `python -c "import secrets; print(secrets.token_hex(32))"`). Without it the app generates a temporary key and warns on stderr.
+- Behind HTTPS set `SESSION_COOKIE_SECURE=1` so session and remember-me cookies are marked Secure.
+- Do **not** set `FLASK_DEBUG=1` on a public host. Local only.
+- Stripe / payment secrets: prefer environment variables (`STRIPE_SECRET_KEY`, etc.). Values stored in Settings are a fallback only.
+
+Local development without a secret: set `FLASK_ENV=development` or `KAZE_ALLOW_DEV_SECRET=1` to allow the old insecure fallback (still prints a warning).
+
+## Logging (Phase 4)
+The app uses the standard `logging` module (`logger = logging.getLogger('kaze')`).
+Errors and warnings that previously went to `print()` now go through the logger
+(stream handler, INFO level by default). Configure via standard Python logging
+or your process manager (gunicorn, systemd, Render logs, etc.).
+
+## Legal (Phase 5)
+- On-disk files must be named `LICENCE` and `TERMS_OF_SERVICE` (no "- Copy" suffix).
+- `LEGAL_VERSION` in app.py is **5.0.0**. Users who accepted an older version will be asked to re-accept.
+- Do not ship only `LICENCE - Copy.txt`; the app will not find it.
+
+## Styles (Phase 6)
+Static CSS lives in `static/css/kaze-app.css`. Do not delete it — `base.html` links it.
+Jinja-driven font/theme overrides remain inside `templates/base.html`.
+
+## Migrations (Phase 7)
+Schema is applied by `migrations.py` (ordered versions, table `kaze_schema_meta`).
+Baseline v1 matches the historical `init_db` SQL. Add new changes as `apply_v2`, `apply_v3`, … and append them to `MIGRATIONS`.
+
+## Auth blueprint (Phase 8)
+Authentication and legal pages live in `auth_bp.py` (blueprint name `auth`).
+Use `url_for('auth.login')`, `auth.signup`, `auth.logout`, `auth.legal_licence`, etc.

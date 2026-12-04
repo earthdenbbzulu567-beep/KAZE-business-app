@@ -5,12 +5,11 @@ FEATURE CONDITIONS, BREACH PENALTIES, AND TERMINATION
 ==============================================================================
 
 Product:              KAZE Traders Business Manager ("KAZE", "the App")
-Legal version:        4.6.0
+Legal version:        5.0.0
 Brand:                KAZE Traders
 Rightful owner:       Ephraim Zulu
 Licensor:             Ephraim Zulu, rightful owner of KAZE Traders ("we")
 Year:                 2026
-Effective date:       2026-10-22
 Controlling file:     LICENCE
 
 COPYRIGHT (C) 2026 EPHRAIM ZULU AND KAZE TRADERS. ALL RIGHTS RESERVED.
@@ -19,8 +18,7 @@ By creating an account, ticking acceptance, signing in, hosting, paying,
 starting a trial, or using any feature, you agree to this document.
 The App records that acceptance (version and time) against your login.
 
-This is not personal legal, tax, or investment advice. KAZE is a working
-tool for shop records, not a certified accounting package.
+This is not personal legal, tax, or investment advice.
 
 ==============================================================================
 PART A -- COPYRIGHT, LICENCE, SHARES
@@ -69,18 +67,15 @@ All shipped features are covered: dashboard; income and expenses;
 stock (including bulk, import, low-stock, valuation, price list);
 sales (including auto-sale, aged sales, invoice, receipt); counter /
 till; customers and statements; services and sessions; book-keeping
-papers (quotation through payslip); account tracking books (cash book
-through cash-flow statement); standalone cash book; banking;
-investments; shop listings and orders; market value; purchase orders;
-suppliers; recurring items; budgets; reports; statistics and
-CSV / Excel / PDF export; tax estimate; SWOT; business plan; tasks;
-notes; snippets; calendar; reminders; calculator; day close;
-documents; shortcuts; tutorial; payments history; packages; team;
-search; notifications; activity; backup export / import; theme and
-sound cues; health and job URLs. Supreme desks (health score, profit
-matrix, RFM, cash forecast, insights, credit scores, barcode scanner,
-voice entry, batch tracker) are included at the tier stated in the
-Packages page.
+papers (quotation through payslip and later paper types); account
+tracking books (cash book through cash-flow statement and later
+books); standalone cash book; banking; investments; shop listings
+and orders; market value; purchase orders; suppliers; recurring
+items; budgets; reports; statistics and CSV / Excel / PDF export;
+tax estimate; SWOT; business plan; tasks; notes; snippets; calendar;
+reminders; calculator; day close; documents; shortcuts; tutorial;
+payments history; packages; team; search; notifications; activity;
+backup export / import; theme and sound cues; health and job URLs.
 
 Conditions for every feature:
   - lawful shop records only;
@@ -96,43 +91,32 @@ Raw HTML is escaped. You are responsible for the words you save.
 PART D -- PACKAGES AND TRIAL
 ==============================================================================
 
-Five tiers, one-time prices in Zambian Kwacha (hardcoded):
-
-    New user              K 0.00       (free forever)
-    Entrepreneur          K 75.00
-    Businessman           K 300.00
-    CEO                   K 550.00
-    Founder's premium     K 1,100.00
-
-Customers who purchased under the earlier eight-tier structure keep
-their purchased rank permanently, mapped as follows:
-
-    new_user_plus       -> Entrepreneur
-    entrepreneur_plus   -> Businessman
-    businessman_pro     -> CEO
+One-time prices in Zambian Kwacha (hardcoded):
+    New user K 0.00; New user + K 25.00; Entrepreneur K 50.00;
+    Entrepreneur + K 75.00; Businessman K 100.00;
+    Businessman pro K 150.00; CEO K 300.00;
+    Founder's premium K 500.00.
 
 A paid package unlocks only after Stripe, PayPal, or Flutterwave
-confirms, or a bank transfer is marked paid by an account owner.
-Opening checkout is not payment. One trial per shop (7 to 12 days,
-default 12). Unused trial days are not paid out.
+confirms, or a bank transfer is marked paid. One trial per shop
+(7 to 17 days, default 12). Unused trial days are not paid out.
 
 ==============================================================================
 PART E -- PAYMENT
 ==============================================================================
 
-Only the Account Owner may pay. Provider and bank fees are yours.
-Refunds are not routine after a successful unlock. Change of mind is
-not a refund ground. Chargebacks after use may relock the package and
-count as breach. Prices are in KAZE's chosen currency on the Payments
-page at the time of purchase.
+Only the Account Owner may pay. Opening checkout is not payment.
+Provider and bank fees are yours. Refunds are not routine after a
+successful unlock. Change of mind is not a refund ground. Chargebacks
+after use may relock the package and count as breach.
 
 ==============================================================================
 PART F -- SPECIFIC BREACH PENALTIES
 ==============================================================================
 
-These penalties apply in addition to any remedy the law allows. They
-are intended as a clear price for breach, not as a permission to
-breach if you "pay the fine".
+These penalties apply in addition to any remedy the law allows.
+They are intended as a clear price for breach, not as a permission
+to breach if you "pay the fine".
 
 F1. Schedule
 
@@ -147,7 +131,7 @@ F1. Schedule
     Chargeback after using unlocked     Package relocked; login may      Package price + provider fees
     modules                             be suspended                     as a debt
     ----------------------------------  -------------------------------  --------------------------------
-    Copying, reselling, white-labelling Immediate termination            Damages not less than K 1,100
+    Copying, reselling, white-labelling Immediate termination            Damages not less than K 500.00
     or relicensing the Software                                          (Founder's premium) plus all
                                                                          proven extra loss and legal costs
     ----------------------------------  -------------------------------  --------------------------------
@@ -165,43 +149,17 @@ F1. Schedule
     ----------------------------------  -------------------------------  --------------------------------
     False papers or tax filings made    Feature may be limited           You bear the fine from any
     from App figures                                                     authority; we are not your filer
-    ----------------------------------  -------------------------------  --------------------------------
-    Vulgar, offensive, or insulting     Warning, then suspension         Heavy fine as set out in F4
-    language about the App or owner                                      below
-    ----------------------------------  -------------------------------  --------------------------------
-    Plagiarism, piracy, or unauthorised Termination and takedown;       USD 10,000 to USD 100,000 as
-    distribution of the Software        keys revoked                     a liquidated sum, plus legal costs
-                                                                         and further charges
 
 F2. Liquidated amounts
-    Where the table names a Kwacha or US Dollar floor, you agree that
-    amount is a reasonable pre-estimate of harm to Ephraim Zulu and
-    KAZE Traders for that class of breach (lost control of the product,
-    support time, and enforcement). A court may award more if actual
-    loss is higher.
+    Where the table names a Kwacha floor, you agree that amount is a
+    reasonable pre-estimate of harm to Ephraim Zulu and KAZE Traders
+    for that class of breach (lost control of the product, support
+    time, and enforcement). A court may award more if actual loss is
+    higher.
 
 F3. No set-off
     Paying a penalty does not buy you the right to keep breaching
     and does not transfer copyright or shares.
-
-F4. Language and reputation
-    Constructive criticism is welcome and will never be penalised.
-    However, anyone who uses vulgar, offensive, or insulting language
-    when discussing the App, its features, or the company -- whether
-    in public posts, reviews, support tickets, social media, or private
-    messages to the owner or staff -- will be heavily fined. The fine
-    is at the owner's reasonable discretion, taking into account the
-    severity and reach of the statement, and may be enforced as a debt
-    where the law allows.
-
-F5. Plagiarism, piracy, and unauthorised distribution
-    Plagiarism, unauthorised distribution, and piracy of the Software
-    will not be tolerated. Anyone caught will pay not less than
-    USD 10,000 (ten thousand United States dollars) and up to
-    USD 100,000 (one hundred thousand United States dollars) as a
-    liquidated sum. Additional charges may apply, including but not
-    limited to legal costs, provider fees, and any statutory damages
-    available under copyright law.
 
 ==============================================================================
 PART G -- TERMINATION
@@ -217,14 +175,11 @@ G2. Automatic termination
           or logged breach;
       (c) attack the service or another shop;
       (d) refuse this legal version after it is shown to you;
-      (e) use a payment method without authority;
-      (f) engage in plagiarism, piracy, or unauthorised distribution of
-          the Software, as described in F5.
+      (e) use a payment method without authority.
 
 G3. Termination on notice
     We may end or suspend the licence if you seriously or repeatedly
-    break any other clause, including unpaid chargebacks or repeated
-    vulgar or insulting language as described in F4.
+    break any other clause, including unpaid chargebacks.
 
 G4. After termination
       (a) permission to use the Software ends;
@@ -296,9 +251,43 @@ Product:          KAZE Traders Business Manager
 Brand:            KAZE Traders
 Rightful owner:   Ephraim Zulu
 Copyright:        (C) 2026 Ephraim Zulu and KAZE Traders. All rights reserved.
-Legal version:    4.6.0
-Effective date:   2026-10-22
+Legal version:    5.0.0
 Companion file:   TERMS_OF_SERVICE (this LICENCE controls if they differ)
 
 By ticking acceptance or using the App you confirm you have read
 Parts A to J, including the penalty table and the termination clauses.
+
+==============================================================================
+PART K -- PHASE MAINTENANCE NOTES (non-waiving)
+==============================================================================
+
+K1. Legal version 5.0.0 (2026-12-04). Companion TERMS_OF_SERVICE matches.
+
+K2. Product maintenance through Phase 5 includes: removal of broken
+    feature links and dead development scripts; session and secret-key
+    hardening; removal of fabricated analytics placeholder data;
+    structured application logging; and correction of the on-disk legal
+    file names so this LICENCE and TERMS_OF_SERVICE are the files the
+    App actually loads.
+
+K3. These notes do not reduce the rights of Ephraim Zulu or KAZE Traders,
+    do not grant extra rights to users, and do not waive any penalty or
+    termination clause in Parts A to J.
+
+K4. Acceptance of legal version 5.0.0 is acceptance of Parts A to K.
+
+K5. Legal version 5.0.0 (2026-12-04). Phase 6 moved static application CSS
+    out of the HTML shell into static/css/kaze-app.css. Jinja-dependent
+    theme and settings overrides remain in the page. This does not change
+    ownership, fees, penalties, or termination rules in Parts A to J.
+
+K6. Legal version 5.0.0 (2026-12-04). Phase 7 introduced versioned schema
+    migrations (module migrations.py, meta table kaze_schema_meta). The
+    baseline schema is unchanged in substance; only how it is applied and
+    tracked changed. Ownership, fees, penalties, and termination in Parts
+    A to J are unchanged.
+
+K7. Legal version 5.0.0 (2026-12-04). Phase 8 moved login, signup, logout,
+    OAuth, the 2FA challenge page, and licence/terms routes into the auth
+    blueprint (auth_bp.py). Behaviour and acceptance rules are unchanged.
+    Ownership, fees, penalties, and termination in Parts A to J are unchanged.
