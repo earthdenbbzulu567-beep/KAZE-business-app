@@ -25,8 +25,9 @@
     {% else %}
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
     {% endif %}
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/kaze-app.css') }}">
-    <!-- Phase 6: static styles extracted to static/css/kaze-app.css -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/kaze-app.css') }}?v={{ LEGAL_VERSION }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/kaze-futuristic.css') }}?v={{ LEGAL_VERSION }}">
+    <!-- Phase 6+9: static styles + modern/futuristic layer -->
     <script>
         window.KAZE = {
             symbol: {{ (currency_symbol if currency_symbol is defined else (user_settings.currency_symbol if user_settings else '$')) | tojson }},
@@ -391,7 +392,7 @@ p, .text-muted { color: var(--text2) !important; }
     </div>
 
     <!-- ─── Main Content ─── -->
-    <div class="main-content">
+    <div class="main-content kz-page">
         <!-- Top Bar -->
         <header class="topbar kz-topbar" id="kz-topbar">
     <button class="hamburger" id="hamburgerBtn" aria-label="Toggle sidebar">☰</button>
@@ -511,14 +512,12 @@ function kazeConfirmBulk(form) {
             const b = document.body;
             return b.classList.contains('ui-mobile') || b.classList.contains('ui-tablet') || (b.classList.contains('ui-auto') && window.innerWidth <= 768);
         }
-        document.getElementById('hamburgerBtn').addEventListener('click', function() {
-            document.getElementById('sidebar').classList.toggle('open');
-        });
+        /* hamburger listener handled by kaze-sidebar-toggle-v3 */
         const dockMore = document.getElementById('dockMoreBtn');
         if (dockMore) {
             dockMore.addEventListener('click', function(e) {
                 e.preventDefault();
-                document.getElementById('sidebar').classList.toggle('open');
+                /* legacy toggle removed */
             });
         }
         // Close sidebar on outside click (drawer layouts)
@@ -938,6 +937,78 @@ function kazeDelRow(btn) {
     }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
+
+<script id="kaze-sidebar-toggle-v3">
+(function() {
+    document.addEventListener('DOMContentLoaded', function() {
+        var sb = document.getElementById('sidebar');
+        var btn = document.getElementById('hamburgerBtn');
+        var dockMore = document.getElementById('dockMoreBtn');
+        if (!sb || !btn) return;
+
+        // Inject × close button inside sidebar-brand
+        var brand = sb.querySelector('.sidebar-brand');
+        if (brand && !brand.querySelector('.kaze-sidebar-close')) {
+            var x = document.createElement('button');
+            x.type = 'button';
+            x.className = 'kaze-sidebar-close';
+            x.setAttribute('aria-label', 'Close sidebar');
+            x.innerHTML = '&times;';
+            brand.appendChild(x);
+            x.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeSidebar();
+            });
+        }
+
+        sb.addEventListener('animationend', function() {
+            sb.style.setProperty('animation', 'none', 'important');
+        });
+
+        function openSidebar() {
+            sb.classList.add('open');
+            sb.style.setProperty('transform', 'translateX(0)', 'important');
+            sb.style.setProperty('box-shadow', '4px 0 32px rgba(0,0,0,0.55)', 'important');
+        }
+        function closeSidebar() {
+            sb.classList.remove('open');
+            sb.style.removeProperty('transform');
+            sb.style.removeProperty('box-shadow');
+        }
+
+        btn.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (sb.classList.contains('open')) closeSidebar();
+            else openSidebar();
+        });
+
+        if (dockMore) {
+            dockMore.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                if (sb.classList.contains('open')) closeSidebar();
+                else openSidebar();
+            });
+        }
+
+        document.addEventListener('click', function(e) {
+            if (!sb.classList.contains('open')) return;
+            var b = document.body;
+            var isDrawer = b.classList.contains('ui-mobile')
+                        || b.classList.contains('ui-tablet')
+                        || (b.classList.contains('ui-auto') && window.innerWidth <= 768);
+            if (!isDrawer) return;
+            if (sb.contains(e.target)) return;
+            if (btn.contains(e.target)) return;
+            if (dockMore && dockMore.contains(e.target)) return;
+            closeSidebar();
+        });
+    });
+})();
+</script>
+
 </body>
 
 </html>

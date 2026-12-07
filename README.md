@@ -51,7 +51,7 @@ or your process manager (gunicorn, systemd, Render logs, etc.).
 
 ## Legal (Phase 5)
 - On-disk files must be named `LICENCE` and `TERMS_OF_SERVICE` (no "- Copy" suffix).
-- `LEGAL_VERSION` in app.py is **5.0.0**. Users who accepted an older version will be asked to re-accept.
+- `LEGAL_VERSION` in app.py is **5.1.0**. Users who accepted an older version will be asked to re-accept.
 - Do not ship only `LICENCE - Copy.txt`; the app will not find it.
 
 ## Styles (Phase 6)
@@ -65,3 +65,7 @@ Baseline v1 matches the historical `init_db` SQL. Add new changes as `apply_v2`,
 ## Auth blueprint (Phase 8)
 Authentication and legal pages live in `auth_bp.py` (blueprint name `auth`).
 Use `url_for('auth.login')`, `auth.signup`, `auth.logout`, `auth.legal_licence`, etc.
+
+## UI (Phase 9)
+`static/css/kaze-futuristic.css` adds the modern/futuristic look on top of `kaze-app.css`.
+Both files must ship with the app. Animations disable when the user prefers reduced motion.

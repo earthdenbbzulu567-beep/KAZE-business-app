@@ -85,7 +85,7 @@ else:
         'Set a permanent SECRET_KEY environment variable and restart.\n'
     )
 
-LEGAL_VERSION = '5.0.0'
+LEGAL_VERSION = '5.1.0'
 LEGAL_DIR = _APP_DIR
 _LEGAL_CACHE = {}
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
@@ -281,8 +281,10 @@ def get_db():
         pool = _get_pool()
         if pool:
             raw = pool.getconn()
+            g._kaze_from_pool = True
         else:
             raw = psycopg2.connect(_db_url(), cursor_factory=RealDictCursor)
+            g._kaze_from_pool = False
         wrap = _ReqConn(raw)
         g._kaze_conn = wrap
         g._kaze_raw = raw
@@ -396,7 +398,12 @@ def _return_db(_exc):
 def _fast_headers(resp):
     path = request.path or ''
     if path.startswith('/static/'):
-        resp.headers.setdefault('Cache-Control', 'public, max-age=86400, immutable')
+        # Phase 9: longer cache for static assets (CSS/JS/images/sounds)
+        if path.endswith(('.css', '.js', '.png', '.svg', '.woff2', '.woff', '.mp3', '.ogg', '.wav')):
+            resp.headers.setdefault('Cache-Control', 'public, max-age=604800, immutable')
+        else:
+            resp.headers.setdefault('Cache-Control', 'public, max-age=86400, immutable')
+        resp.headers.setdefault('X-Content-Type-Options', 'nosniff')
         return resp
     if resp.status_code == 200 and not getattr(resp, 'direct_passthrough', False):
         already = (resp.headers.get('Content-Encoding') or '')
@@ -2106,6 +2113,7 @@ def inject_settings():
         accent = _accent_palette((settings.get('accent_color') if settings else None) or '#2ecc71')
         return dict(
             user_settings=settings,
+            LEGAL_VERSION=LEGAL_VERSION,
             unread_notifications=unread,
             money=_format_money,
             currency_symbol=symbol,

@@ -5,7 +5,7 @@ FEATURE CONDITIONS, BREACH PENALTIES, AND TERMINATION
 ==============================================================================
 
 Product:              KAZE Traders Business Manager ("KAZE", "the App")
-Legal version:        5.0.0
+Legal version:    5.1.0
 Brand:                KAZE Traders
 Rightful owner:       Ephraim Zulu
 Licensor:             Ephraim Zulu, rightful owner of KAZE Traders ("we")
@@ -251,7 +251,7 @@ Product:          KAZE Traders Business Manager
 Brand:            KAZE Traders
 Rightful owner:   Ephraim Zulu
 Copyright:        (C) 2026 Ephraim Zulu and KAZE Traders. All rights reserved.
-Legal version:    5.0.0
+Legal version:    5.1.0
 Companion file:   TERMS_OF_SERVICE (this LICENCE controls if they differ)
 
 By ticking acceptance or using the App you confirm you have read
@@ -261,7 +261,7 @@ Parts A to J, including the penalty table and the termination clauses.
 PART K -- PHASE MAINTENANCE NOTES (non-waiving)
 ==============================================================================
 
-K1. Legal version 5.0.0 (2026-12-04). Companion TERMS_OF_SERVICE matches.
+K1. Legal version 5.1.0 (2026-12-04). Companion TERMS_OF_SERVICE matches.
 
 K2. Product maintenance through Phase 5 includes: removal of broken
     feature links and dead development scripts; session and secret-key
@@ -274,20 +274,26 @@ K3. These notes do not reduce the rights of Ephraim Zulu or KAZE Traders,
     do not grant extra rights to users, and do not waive any penalty or
     termination clause in Parts A to J.
 
-K4. Acceptance of legal version 5.0.0 is acceptance of Parts A to K.
+K4. Acceptance of legal version 5.1.0 is acceptance of Parts A to K.
 
-K5. Legal version 5.0.0 (2026-12-04). Phase 6 moved static application CSS
+K5. Legal version 5.1.0 (2026-12-04). Phase 6 moved static application CSS
     out of the HTML shell into static/css/kaze-app.css. Jinja-dependent
     theme and settings overrides remain in the page. This does not change
     ownership, fees, penalties, or termination rules in Parts A to J.
 
-K6. Legal version 5.0.0 (2026-12-04). Phase 7 introduced versioned schema
+K6. Legal version 5.1.0 (2026-12-04). Phase 7 introduced versioned schema
     migrations (module migrations.py, meta table kaze_schema_meta). The
     baseline schema is unchanged in substance; only how it is applied and
     tracked changed. Ownership, fees, penalties, and termination in Parts
     A to J are unchanged.
 
-K7. Legal version 5.0.0 (2026-12-04). Phase 8 moved login, signup, logout,
+K7. Legal version 5.1.0 (2026-12-04). Phase 8 moved login, signup, logout,
     OAuth, the 2FA challenge page, and licence/terms routes into the auth
     blueprint (auth_bp.py). Behaviour and acceptance rules are unchanged.
     Ownership, fees, penalties, and termination in Parts A to J are unchanged.
+
+K8. Legal version 5.1.0 (2026-12-07). Phase 9: consistent modern/futuristic UI
+    layer (static/css/kaze-futuristic.css), page animations with reduced-motion
+    respect, static asset cache tuning for faster repeat loads, and removal of
+    leftover dead templates. Ownership, fees, penalties, and termination in
+    Parts A to J are unchanged.

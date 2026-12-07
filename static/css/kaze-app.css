@@ -2314,3 +2314,12 @@ canvas[class*="chart"] {
 }
 
 }
+
+
+/* ===== Dynamic accent bridging (2026-12-07) ===== */
+:root {
+    --kz-brand: var(--red-bright) !important;
+    --kz-brand-hover: var(--red) !important;
+    --kz-brand-glow: var(--red-glow) !important;
+    --kz-accent: var(--red-bright) !important;
+}

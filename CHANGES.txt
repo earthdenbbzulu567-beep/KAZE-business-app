@@ -1,3 +1,10 @@
+v5.1.0 — Phase 9 (2026-12-07)
+- Modern/futuristic UI layer: static/css/kaze-futuristic.css (glass surfaces, glow, page enter animations, consistent buttons/forms/tables/nav).
+- Animations respect prefers-reduced-motion and Settings reduce-motion class.
+- Static assets (css/js/images/sounds) cached 7 days for faster repeat visits; HTML still gzip-compressed.
+- Removed leftover dead templates (snippets/reorder) and unused CSS files.
+- LEGAL_VERSION 5.1.0; LICENCE and TERMS_OF_SERVICE updated.
+
 v5.0.0 — Phase 8 (2026-12-04)
 - Auth + legal routes extracted to auth_bp.py Flask blueprint (login, signup, logout, OAuth, 2FA challenge, licence/terms).
 - login_manager.login_view and template url_for endpoints updated to auth.*.

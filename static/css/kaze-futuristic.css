@@ -1,0 +1,684 @@
+/* ==========================================================================
+   KAZE Phase 9 — Modern / futuristic UI layer
+   Loaded after kaze-app.css. Does not remove existing tokens; enhances them.
+   Respects prefers-reduced-motion and body.reduce-motion / .reduce-motion
+   ========================================================================== */
+
+:root {
+  --kz-fx-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --kz-fx-fast: 160ms;
+  --kz-fx-med: 280ms;
+  --kz-fx-slow: 480ms;
+  --kz-glow: 0 0 0 1px var(--accent-wash), 0 8px 32px rgba(0, 0, 0, 0.35);
+  --kz-glow-strong: 0 0 0 1px var(--red-glow), 0 0 40px var(--accent-wash);
+  --kz-glass: rgba(18, 22, 28, 0.72);
+  --kz-glass-border: rgba(255, 255, 255, 0.06);
+  --kz-grid-line: var(--accent-grid);
+  --kz-radius: 14px;
+  --kz-radius-sm: 10px;
+}
+
+/* Light theme adjustments */
+html.theme-light {
+  --kz-glass: rgba(255, 255, 255, 0.78);
+  --kz-glass-border: rgba(0, 0, 0, 0.06);
+  --kz-glow: 0 0 0 1px var(--accent-wash), 0 8px 28px rgba(0, 0, 0, 0.08);
+}
+
+/* ---------- Ambient background (subtle, no layout shift) ---------- */
+body {
+  background-attachment: fixed;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, var(--accent-grid), transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, rgba(52, 152, 219, 0.05), transparent 50%),
+    radial-gradient(800px 400px at 50% 120%, rgba(155, 89, 182, 0.04), transparent 45%);
+  opacity: 1;
+}
+body > * { position: relative; z-index: 1; }
+
+/* Optional micro-grid on main content only */
+.main-content {
+  background-image:
+    linear-gradient(var(--kz-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--kz-grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+  background-position: 0 0;
+}
+
+/* ---------- Page enter animation ---------- */
+@keyframes kz-fade-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes kz-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes kz-pulse-glow {
+  0%, 100% { box-shadow: var(--kz-glow); }
+  50% { box-shadow: var(--kz-glow-strong); }
+}
+@keyframes kz-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes kz-slide-in-left {
+  from { opacity: 0; transform: translateX(-12px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+.main-content,
+.page-header,
+.content-card,
+.stat-grid,
+.stat-chip,
+table.data-table,
+.modal-box {
+  animation: kz-fade-up var(--kz-fx-med) var(--kz-fx-ease) both;
+}
+.page-header { animation-delay: 20ms; }
+.stat-grid { animation-delay: 40ms; }
+.content-card, table.data-table { animation-delay: 60ms; }
+
+.sidebar,
+.kz-sidebar {
+  animation: kz-slide-in-left var(--kz-fx-slow) var(--kz-fx-ease) both;
+}
+
+/* ---------- Glass / elevated surfaces ---------- */
+.content-card,
+.stat-chip,
+.modal-box,
+.sidebar,
+.kz-sidebar,
+.topbar,
+.kz-topbar {
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.content-card,
+.stat-chip {
+  border-radius: var(--kz-radius) !important;
+  border: 1px solid var(--kz-glass-border);
+  box-shadow: var(--kz-glow);
+  transition:
+    transform var(--kz-fx-fast) var(--kz-fx-ease),
+    box-shadow var(--kz-fx-med) var(--kz-fx-ease),
+    border-color var(--kz-fx-fast) ease;
+}
+.stat-chip:hover,
+.content-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--kz-glow-strong);
+  border-color: var(--red-glow);
+}
+
+/* ---------- Buttons — consistent, futuristic ---------- */
+button,
+.btn-primary,
+.btn-secondary,
+a.btn-primary,
+a.btn-secondary,
+.popup-trigger-btn {
+  border-radius: 999px !important;
+  transition:
+    transform var(--kz-fx-fast) var(--kz-fx-ease),
+    box-shadow var(--kz-fx-fast) var(--kz-fx-ease),
+    background var(--kz-fx-fast) ease,
+    border-color var(--kz-fx-fast) ease,
+    filter var(--kz-fx-fast) ease !important;
+  letter-spacing: 0.01em;
+}
+button:hover,
+.btn-primary:hover,
+.btn-secondary:hover,
+a.btn-primary:hover,
+a.btn-secondary:hover,
+.popup-trigger-btn:hover {
+  transform: translateY(-1px) scale(1.01);
+  filter: brightness(1.06);
+}
+button:active,
+.btn-primary:active,
+.btn-secondary:active {
+  transform: translateY(0) scale(0.98);
+}
+.btn-primary,
+button[type="submit"]:not(.btn-secondary):not(.delete-btn):not(.modal-close) {
+  box-shadow: 0 4px 18px var(--red-glow);
+}
+.btn-primary:hover,
+button[type="submit"]:not(.btn-secondary):not(.delete-btn):not(.modal-close):hover {
+  box-shadow: 0 6px 28px var(--red-glow);
+}
+
+/* ---------- Forms ---------- */
+input, select, textarea {
+  border-radius: var(--kz-radius-sm) !important;
+  transition: border-color var(--kz-fx-fast) ease, box-shadow var(--kz-fx-fast) ease !important;
+}
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  box-shadow: 0 0 0 3px var(--accent-wash) !important;
+  border-color: var(--red-glow) !important;
+}
+
+/* ---------- Tables ---------- */
+table.data-table,
+table {
+  border-collapse: separate !important;
+  border-spacing: 0;
+  border-radius: var(--kz-radius);
+  overflow: hidden;
+}
+table.data-table thead th,
+table thead th {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  font-size: 0.72rem !important;
+  opacity: 0.85;
+}
+table.data-table tbody tr,
+table tbody tr {
+  transition: background var(--kz-fx-fast) ease, transform var(--kz-fx-fast) ease;
+}
+table.data-table tbody tr:hover,
+table tbody tr:hover {
+  background: var(--accent-grid) !important;
+}
+
+/* ---------- Nav links ---------- */
+.sidebar a,
+.kz-nav a,
+.nav-link {
+  border-radius: 10px !important;
+  transition:
+    background var(--kz-fx-fast) ease,
+    color var(--kz-fx-fast) ease,
+    transform var(--kz-fx-fast) var(--kz-fx-ease),
+    box-shadow var(--kz-fx-fast) ease !important;
+}
+.sidebar a:hover,
+.kz-nav a:hover,
+.nav-link:hover {
+  transform: translateX(3px);
+}
+.sidebar a.active,
+.kz-nav a.active,
+.nav-link.active {
+  box-shadow: inset 3px 0 0 var(--red-bright), 0 0 20px var(--accent-grid);
+}
+
+/* ---------- Flash messages ---------- */
+.flash, .flashes .flash, .alert {
+  border-radius: var(--kz-radius-sm) !important;
+  animation: kz-fade-up var(--kz-fx-med) var(--kz-fx-ease) both;
+  border: 1px solid var(--kz-glass-border);
+}
+
+/* ---------- Page header polish ---------- */
+.page-header h1 {
+  letter-spacing: -0.02em;
+  background: linear-gradient(120deg, #fff 0%, var(--red-bright) 45%, var(--red-bright) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.theme-light .page-header h1 {
+  background: linear-gradient(120deg, var(--text) 0%, var(--red-bright) 55%, var(--red-bright) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* ---------- Modal ---------- */
+.modal-overlay {
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  animation: kz-fade-in var(--kz-fx-fast) ease both;
+}
+.modal-box {
+  border: 1px solid var(--kz-glass-border);
+  box-shadow: var(--kz-glow-strong);
+}
+
+/* ---------- Skeleton / loading shimmer utility ---------- */
+.kz-shimmer {
+  background: linear-gradient(90deg,
+    rgba(255,255,255,0.03) 25%,
+    var(--accent-grid) 50%,
+    rgba(255,255,255,0.03) 75%);
+  background-size: 200% 100%;
+  animation: kz-shimmer 1.4s linear infinite;
+  border-radius: var(--kz-radius-sm);
+}
+
+/* ---------- Scrollbar (webkit) ---------- */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--red-glow);
+  border-radius: 8px;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--red-glow); }
+
+/* ---------- Reduced motion — hard kill animations ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+html.reduce-motion *,
+body.reduce-motion *,
+.reduce-motion * {
+  animation: none !important;
+  transition: none !important;
+}
+
+
+/* ============================================================
+   Phase 9 visibility fixes — 2026-12-07
+   These overrides force the futuristic effects to actually show
+   by beating the !important locks in kaze-app.css.
+   ============================================================ */
+
+/* --- 1. Ambient background — make gradients visible --- */
+html body::before {
+    background:
+        radial-gradient(1200px 600px at 10% -10%, var(--accent-wash), transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, var(--red-glow), transparent 50%),
+        radial-gradient(800px 400px at 50% 120%, var(--accent-wash), transparent 45%) !important;
+    opacity: 1 !important;
+}
+
+/* --- 2. Main-content micro-grid — strengthen --- */
+.main-content,
+.main-content.kz-page {
+    background-image:
+        linear-gradient(var(--accent-grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--accent-grid) 1px, transparent 1px) !important;
+    background-size: 42px 42px !important;
+}
+
+/* --- 3. Topbar glass — override backdrop-filter: none lock --- */
+.topbar.kz-topbar,
+.topbar {
+    backdrop-filter: blur(18px) saturate(1.3) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.3) !important;
+    background: color-mix(in srgb, var(--bg2) 72%, transparent) !important;
+}
+
+/* --- 4. Sidebar glass — semi-transparent so blur shows --- */
+.sidebar {
+    background: color-mix(in srgb, var(--bg2) 80%, transparent) !important;
+    backdrop-filter: blur(18px) saturate(1.2) !important;
+    -webkit-backdrop-filter: blur(18px) saturate(1.2) !important;
+}
+
+/* --- 5. Kill button clip-path so pill buttons look pill-shaped --- */
+button,
+.btn-primary,
+.btn-secondary,
+.popup-trigger-btn,
+a.btn-secondary,
+a.btn-primary {
+    clip-path: none !important;
+}
+
+/* --- 6. Cards: semi-transparent + glass blur --- */
+.widget,
+.summary-card,
+.stat-chip,
+.chart-container,
+.auth-card,
+.modal-box {
+    background: color-mix(in srgb, var(--surface) 88%, transparent) !important;
+    backdrop-filter: blur(14px) saturate(1.15) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(1.15) !important;
+}
+
+/* --- 7. Force entrance animations (unless reduce-motion is explicitly on) --- */
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.reduce-motion) .main-content,
+    html:not(.reduce-motion) .page-header,
+    html:not(.reduce-motion) .stat-grid,
+    html:not(.reduce-motion) .stat-chip {
+        animation: kz-fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    }
+    html:not(.reduce-motion) .sidebar {
+        animation: kz-slide-in-left 0.48s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    }
+}
+
+/* --- 8. Light theme parity --- */
+html.theme-light .topbar,
+html.theme-light .sidebar {
+    background: color-mix(in srgb, var(--bg2) 82%, transparent) !important;
+}
+html.theme-light .widget,
+html.theme-light .summary-card,
+html.theme-light .stat-chip {
+    background: color-mix(in srgb, #ffffff 90%, transparent) !important;
+}
+
+
+/* ============================================================
+   Phase 9 round 2 (amplify) — 2026-12-07
+   ============================================================ */
+
+/* 1. Stronger ambient glow */
+html body::before {
+    background:
+        radial-gradient(1400px 800px at 5% -20%, var(--red-glow), transparent 55%),
+        radial-gradient(1200px 600px at 100% 0%, var(--accent-wash), transparent 50%),
+        radial-gradient(900px 500px at 50% 130%, var(--red-glow), transparent 45%) !important;
+    opacity: 1 !important;
+}
+
+/* 2. Stronger grid */
+html .main-content,
+html .main-content.kz-page {
+    background-image:
+        linear-gradient(var(--red-glow) 1px, transparent 1px),
+        linear-gradient(90deg, var(--red-glow) 1px, transparent 1px) !important;
+    background-size: 52px 52px !important;
+    background-attachment: fixed !important;
+}
+
+/* 3. Topbar strong glass */
+html .topbar.kz-topbar,
+html .topbar {
+    backdrop-filter: blur(24px) saturate(1.4) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.4) !important;
+    background: color-mix(in srgb, var(--bg2) 50%, transparent) !important;
+    border-bottom: 1px solid color-mix(in srgb, var(--red-bright) 30%, var(--border)) !important;
+}
+
+/* 4. Sidebar strong glass + dramatic slide */
+html .sidebar {
+    background: color-mix(in srgb, var(--bg2) 55%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(1.3) !important;
+    -webkit-backdrop-filter: blur(24px) saturate(1.3) !important;
+    border-right: 1px solid color-mix(in srgb, var(--red-bright) 30%, var(--border)) !important;
+    transition: box-shadow 0.3s ease, background 0.3s ease !important;
+}
+
+@keyframes kz-slide-in-left {
+    from { opacity: 0; transform: translateX(-100%); }
+    to   { opacity: 1; transform: translateX(0); }
+}
+
+@media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    html:not(.reduce-motion) body:not(.reduce-motion) .sidebar {
+        animation: kz-slide-in-left 0.6s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    }
+}
+
+/* Mobile drawer stays as-is */
+@media (max-width: 768px) {
+    html .sidebar { animation: none !important; }
+    html .sidebar:not(.open) { transform: translateX(-100%) !important; }
+}
+
+/* 5. Cards strong frosted glass */
+html .widget,
+html .summary-card,
+html .stat-chip,
+html .chart-container,
+html .auth-card,
+html .modal-box {
+    background: color-mix(in srgb, var(--surface) 65%, transparent) !important;
+    backdrop-filter: blur(20px) saturate(1.25) !important;
+    -webkit-backdrop-filter: blur(20px) saturate(1.25) !important;
+    border: 1px solid color-mix(in srgb, var(--red-bright) 22%, var(--border)) !important;
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--red-bright) 10%, transparent),
+        0 10px 40px rgba(0, 0, 0, 0.4),
+        inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+}
+
+html .widget:hover,
+html .summary-card:hover,
+html .stat-chip:hover,
+html .chart-container:hover {
+    box-shadow:
+        0 0 0 1px var(--red-bright),
+        0 16px 56px var(--red-glow),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1) !important;
+}
+
+/* 6. Kill button clip-path definitively */
+html body button,
+html body .btn,
+html body .btn-primary,
+html body .btn-secondary,
+html body .popup-trigger-btn,
+html body a.btn-secondary,
+html body a.btn-primary,
+html body .kz-btn {
+    clip-path: none !important;
+    border-radius: 999px !important;
+}
+
+/* 7. Entrance animations */
+@media (prefers-reduced-motion: no-preference) {
+    html:not(.reduce-motion) body:not(.reduce-motion) .page-content,
+    html:not(.reduce-motion) body:not(.reduce-motion) .page-header {
+        animation: kz-fade-up 0.35s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    }
+    html:not(.reduce-motion) body:not(.reduce-motion) .summary-card,
+    html:not(.reduce-motion) body:not(.reduce-motion) .stat-chip {
+        animation: kz-fade-up 0.4s cubic-bezier(0.22, 1, 0.36, 1) both !important;
+    }
+}
+
+/* 8. Stronger nav hover */
+html .sidebar a:hover,
+html .kz-nav-item:hover {
+    transform: translateX(6px) !important;
+}
+html .sidebar a.active,
+html .kz-nav-item.active {
+    box-shadow:
+        inset 4px 0 0 var(--red-bright),
+        0 0 24px var(--red-glow) !important;
+}
+
+/* 9. Stronger input focus */
+html input:focus,
+html select:focus,
+html textarea:focus {
+    box-shadow:
+        0 0 0 3px var(--red-glow),
+        0 0 24px var(--red-glow) !important;
+}
+
+/* 10. Light theme */
+html.theme-light .topbar,
+html.theme-light .sidebar {
+    background: color-mix(in srgb, #ffffff 70%, transparent) !important;
+    backdrop-filter: blur(24px) saturate(1.1) !important;
+}
+html.theme-light .widget,
+html.theme-light .summary-card,
+html.theme-light .stat-chip,
+html.theme-light .chart-container {
+    background: color-mix(in srgb, #ffffff 70%, transparent) !important;
+    border: 1px solid color-mix(in srgb, var(--red-bright) 25%, #e5e7eb) !important;
+}
+
+
+/* ==========================================================================
+   Sidebar modes — comprehensive fix (Phase 9 round 3)
+   ========================================================================== */
+
+/* PC mode: sidebar always fixed open, no hamburger */
+body.ui-pc .sidebar {
+    transform: translateX(0) !important;
+    width: 240px !important;
+    box-shadow: 2px 0 20px rgba(0,0,0,0.3) !important;
+}
+body.ui-pc .main-content { margin-left: 240px !important; }
+body.ui-pc .hamburger { display: none !important; }
+body.ui-pc .mobile-dock { display: none !important; }
+
+/* Mobile mode: drawer, hidden by default, toggled via .open */
+body.ui-mobile .sidebar {
+    transform: translateX(-100%) !important;
+    width: min(82vw, 280px) !important;
+    box-shadow: none !important;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.28s ease !important;
+}
+body.ui-mobile .sidebar.open {
+    transform: translateX(0) !important;
+    box-shadow: 4px 0 32px rgba(0,0,0,0.55) !important;
+}
+body.ui-mobile .main-content { margin-left: 0 !important; }
+body.ui-mobile .hamburger { display: flex !important; }
+
+/* Tablet mode: drawer, hidden by default, toggled via .open */
+body.ui-tablet .sidebar {
+    transform: translateX(-100%) !important;
+    width: min(86vw, 320px) !important;
+    box-shadow: none !important;
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                box-shadow 0.28s ease !important;
+}
+body.ui-tablet .sidebar.open {
+    transform: translateX(0) !important;
+    box-shadow: 4px 0 32px rgba(0,0,0,0.55) !important;
+}
+body.ui-tablet .main-content { margin-left: 0 !important; }
+body.ui-tablet .hamburger { display: flex !important; }
+body.ui-tablet .mobile-dock { display: none !important; }
+
+/* Auto mode: driven by media query */
+@media (max-width: 768px) {
+    body.ui-auto .sidebar {
+        transform: translateX(-100%) !important;
+        width: min(82vw, 280px) !important;
+        box-shadow: none !important;
+        transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
+                    box-shadow 0.28s ease !important;
+    }
+    body.ui-auto .sidebar.open {
+        transform: translateX(0) !important;
+        box-shadow: 4px 0 32px rgba(0,0,0,0.55) !important;
+    }
+    body.ui-auto .main-content { margin-left: 0 !important; }
+    body.ui-auto .hamburger { display: flex !important; }
+}
+@media (min-width: 769px) {
+    body.ui-auto .sidebar {
+        transform: translateX(0) !important;
+        box-shadow: 2px 0 20px rgba(0,0,0,0.3) !important;
+    }
+    body.ui-auto .main-content { margin-left: 240px !important; }
+    body.ui-auto .hamburger { display: none !important; }
+}
+
+
+/* ==========================================================================
+   Phase 9 round 4 — drawer hardening (2026-12-07)
+   ========================================================================== */
+
+/* Kill entrance animation entirely on drawer modes */
+html body.ui-mobile .sidebar,
+html body.ui-tablet .sidebar {
+    animation: none !important;
+}
+@media (max-width: 768px) {
+    html body.ui-auto .sidebar { animation: none !important; }
+}
+
+/* Enforce transform with highest possible specificity */
+html body.ui-mobile .sidebar:not(.open),
+html body.ui-tablet .sidebar:not(.open) {
+    transform: translateX(-100%) !important;
+    box-shadow: none !important;
+}
+html body.ui-mobile .sidebar.open,
+html body.ui-tablet .sidebar.open {
+    transform: translateX(0) !important;
+    box-shadow: 4px 0 32px rgba(0,0,0,0.55) !important;
+}
+
+@media (max-width: 768px) {
+    html body.ui-auto .sidebar:not(.open) {
+        transform: translateX(-100%) !important;
+        box-shadow: none !important;
+    }
+    html body.ui-auto .sidebar.open {
+        transform: translateX(0) !important;
+        box-shadow: 4px 0 32px rgba(0,0,0,0.55) !important;
+    }
+}
+
+/* PC and wide-auto: always open, kill animation */
+html body.ui-pc .sidebar {
+    animation: none !important;
+    transform: translateX(0) !important;
+}
+@media (min-width: 769px) {
+    html body.ui-auto .sidebar {
+        animation: none !important;
+        transform: translateX(0) !important;
+    }
+}
+
+
+/* ==========================================================================
+   Phase 9 round 5 — close button inside sidebar
+   ========================================================================== */
+.kaze-sidebar-close {
+    display: none;
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 36px;
+    height: 36px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    border-radius: 50%;
+    font-size: 1.5rem;
+    line-height: 1;
+    cursor: pointer;
+    z-index: 10;
+    padding: 0;
+    align-items: center;
+    justify-content: center;
+    font-family: inherit;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+.kaze-sidebar-close:hover {
+    background: var(--red-glow);
+    border-color: var(--red-bright);
+    color: var(--red-bright);
+}
+.sidebar-brand { position: relative; }
+
+/* Hide plan-badge in drawer modes so × has clean space */
+body.ui-mobile .sidebar-brand .plan-badge,
+body.ui-tablet .sidebar-brand .plan-badge { display: none !important; }
+@media (max-width: 768px) {
+    body.ui-auto .sidebar-brand .plan-badge { display: none !important; }
+}
+
+/* Show × only in drawer modes */
+body.ui-mobile .kaze-sidebar-close,
+body.ui-tablet .kaze-sidebar-close { display: flex; }
+@media (max-width: 768px) {
+    body.ui-auto .kaze-sidebar-close { display: flex; }
+}
+body.ui-pc .kaze-sidebar-close { display: none !important; }
