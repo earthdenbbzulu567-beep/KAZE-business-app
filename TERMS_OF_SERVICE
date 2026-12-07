@@ -2,8 +2,8 @@
 KAZE TRADERS BUSINESS MANAGER -- TERMS OF SERVICE
 ==============================================================================
 
-Legal version:     5.1.0
-Companion to LICENCE version 5.1.0 If they differ, LICENCE controls.
+Legal version:     6.0.0
+Companion to LICENCE version 6.0.0. If they differ, LICENCE controls.
 
 Brand:           KAZE Traders
 Rightful owner:  Ephraim Zulu
@@ -14,36 +14,97 @@ Copyright:       (C) 2026 Ephraim Zulu and KAZE Traders. All rights reserved.
    version and the time you accepted.
 
 2. Ephraim Zulu owns KAZE Traders and the Software. You own the shop
-   data you type.
+   data you type. We do not sell your shop data.
 
-3. Locked features stay locked until payment or an active trial.
-   Wrong entries make wrong reports. Notes may use simple markdown. Raw HTML is escaped.
+3. Locked features stay locked until an active paid subscription or
+   an active trial. Wrong entries make wrong reports. Notes may use
+   simple markdown. Raw HTML is escaped.
 
-4. Prices (Kwacha, one-time): New user K 0; New user + K 25;
-   Entrepreneur K 50; Entrepreneur + K 75; Businessman K 100;
-   Businessman pro K 150; CEO K 300; Founder's premium K 500.
+4. Prices (USD per year, annual subscription, auto-renews unless
+   cancelled):
+     New user            $0
+     Entrepreneur        $10
+     Businessman         $25
+     CEO                 $50
+     Founder's premium   $100
 
-5. Breach penalties (summary)
+   Legacy tier names (New user +, Entrepreneur +, Businessman pro,
+   Starter, Pro, Enterprise, Premium) map to the five tiers above.
+   The ZMW amount shown anywhere in the App is indicative and
+   converted at the provider's rate on the charge date.
+
+5. Trial
+   One trial per shop. Trial length is 14 to 18 days, defaulting to
+   14 days. An active trial grants CEO-tier access. Unused trial
+   days are not paid out or credited.
+
+6. Cancellation and renewal
+   - Cancellation happens through the Stripe Customer Portal,
+     opened from Settings -> Packages -> Manage Subscription.
+   - Opening the portal is not a cancellation. A cancellation is
+     effective when Stripe confirms it.
+   - Cancelling stops future renewals. It does not refund the
+     current paid period. Access continues until the end of that
+     period.
+   - If the portal cannot be opened, the App shows a message asking
+     you to email the support address shown on the Packages page.
+   - If a renewal payment fails, the App enters a 3-day grace
+     period. You keep your tier during grace. After grace ends, the
+     desk drops to New user (free) and paid modules lock until
+     payment succeeds.
+   - We may change list prices for new subscriptions at any time.
+     Existing subscriptions renew at their original price unless we
+     give you at least 30 days' notice of a new price.
+
+7. Refunds
+   - We do not routinely refund a period already paid for and used.
+     Change of mind is not a refund ground.
+   - If you believe a charge was wrong, contact us before starting a
+     chargeback.
+   - A chargeback after using unlocked modules relocks the package,
+     may suspend the login, and counts as a breach (see LICENCE Part F).
+
+8. Breach penalties (summary)
    - No acceptance: desk blocked.
-   - Unpaid package force: refused, logged, debt equal to that price.
-   - Chargeback after use: relock + price + provider fees.
+   - Unpaid tier force: refused, logged, debt equal to one year of
+     that tier's list price.
+   - Chargeback after use: relock + tier price for the disputed
+     period + provider fees as a debt.
    - Copy / resell / strip copyright: termination + damages not less
-     than K 500 plus extra proven loss and costs.
+     than USD 10000 plus extra proven loss and costs.
    - Attack or fraud: ban and report to host and authorities.
 
-6. Termination
+9. Termination
    The licence ends at once if you copy the Software, bypass locks
    after a logged breach, attack the service, refuse this version,
    or pay with a method you have no right to use. After that you
    must stop using the Software. Shop-data exports remain yours.
    Breach does not create a refund.
 
-7. Enforcement
-   Ephraim Zulu and KAZE Traders will sue, charge, and -- where the
-   law allows -- prosecute anyone who violates the licence or these
-   terms.
+10. Enforcement
+    Ephraim Zulu and KAZE Traders will sue, charge, and -- where the
+    law allows -- prosecute anyone who violates the licence or these
+    terms.
 
-8. Shares stay in Ephraim Zulu's discretion. Using the App is not
-   buying shares.
+11. Shares
+    Shares stay in Ephraim Zulu's discretion. Using, subscribing to,
+    or paying for the App is not buying shares.
+
+12. Data processors
+    We use:
+      - Stripe, PayPal, Flutterwave -- payments and subscription
+        billing. Card numbers are handled by the provider, never
+        stored in KAZE.
+      - Google, Microsoft, Yahoo, X -- optional OAuth sign-in. Only
+        the provider user id, email, and display name are used.
+      - Your SMTP mail provider -- transactional email.
+      - Your cloud host -- application server and database.
+    Passwords are hashed. Session cookies are HttpOnly and
+    SameSite=Lax. We do not sell your shop data.
+
+13. Optional features
+    OAuth sign-in and two-factor authentication (TOTP with backup
+    codes) are optional. Turning them on does not reduce your
+    responsibility for what happens under your login.
 
 Full text: LICENCE.

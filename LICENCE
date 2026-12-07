@@ -5,7 +5,7 @@ FEATURE CONDITIONS, BREACH PENALTIES, AND TERMINATION
 ==============================================================================
 
 Product:              KAZE Traders Business Manager ("KAZE", "the App")
-Legal version:    5.1.0
+Legal version:        6.0.0
 Brand:                KAZE Traders
 Rightful owner:       Ephraim Zulu
 Licensor:             Ephraim Zulu, rightful owner of KAZE Traders ("we")
@@ -25,9 +25,9 @@ PART A -- COPYRIGHT, LICENCE, SHARES
 ==============================================================================
 
 A1. Ephraim Zulu owns KAZE Traders and the Software (source, templates,
-    design, KAZE sounds, docs, this file, names, package names).
-    Third-party libraries keep their own licences. Your typed shop
-    data remains yours.
+    design, KAZE sounds, docs, this file, names, package names, bundled
+    fonts, and futuristic UI layer). Third-party libraries keep their
+    own licences. Your typed shop data remains yours.
 
 A2. You receive a limited, personal, non-exclusive, non-transferable,
     revocable permission to use unlocked features for your own shop
@@ -42,22 +42,38 @@ A3. You may not sell, rent, white-label, or relicense the App; remove
 A4. Shares: Ephraim Zulu may grant a percentage of KAZE Traders shares
     to whoever he chooses, only if he judges it benefits the company.
     He alone decides whether it is worth it. A grant needs a separate
-    signed writing. Using or paying for the App is not a share purchase.
+    signed writing. Using, subscribing to, or paying for the App is
+    not a share purchase.
 
 ==============================================================================
-PART B -- ACCOUNTS, TEAM, DATA
+PART B -- ACCOUNTS, TEAM, DATA, SIGN-IN
 ==============================================================================
 
 B1. Keep login details accurate and passwords secret. You are
     responsible for Staff you invite.
 
-B2. Modes only hide modules. Settings, currency, and keys are your
+B2. OAuth sign-in (Google, Microsoft, Yahoo, X) and two-factor
+    authentication (TOTP with backup codes) are optional. Turning
+    them on does not reduce your responsibility for what happens
+    under your login.
+
+B3. Modes only hide modules. Settings, currency, and keys are your
     operational choices.
 
-B3. Keep your own backups. Clear data cannot be undone in-app.
+B4. Keep your own backups. Clear data cannot be undone in-app.
 
-B4. The App will refuse use of the desk until you accept this legal
+B5. The App will refuse use of the desk until you accept this legal
     version. A later version may require acceptance again.
+
+B6. Data processors we use to run the App:
+      - Stripe (card payments, subscription billing, customer portal)
+      - PayPal (payments)
+      - Flutterwave (payments, African markets)
+      - Google, Microsoft, Yahoo, X (optional OAuth sign-in)
+      - Your chosen SMTP mail provider (transactional email)
+      - Your chosen cloud host (application server and database)
+    Passwords are hashed. Full card numbers are not stored in KAZE.
+    We do not sell your shop data.
 
 ==============================================================================
 PART C -- FEATURES (CONDITIONS)
@@ -72,43 +88,108 @@ tracking books (cash book through cash-flow statement and later
 books); standalone cash book; banking; investments; shop listings
 and orders; market value; purchase orders; suppliers; recurring
 items; budgets; reports; statistics and CSV / Excel / PDF export;
-tax estimate; SWOT; business plan; tasks; notes; snippets; calendar;
+tax estimate; SWOT; business plan; tasks; notes; calendar;
 reminders; calculator; day close; documents; shortcuts; tutorial;
 payments history; packages; team; search; notifications; activity;
-backup export / import; theme and sound cues; health and job URLs.
+backup export / import; theme and sound cues; health and job URLs;
+optional OAuth sign-in (Google, Microsoft, Yahoo, X); optional
+two-factor authentication (TOTP + backup codes); unified
+dark/light theme system with user-selectable accent colour; and the
+futuristic UI layer (static/css/kaze-futuristic.css) which adds
+glass surfaces, ambient gradients, and entrance animations that
+respect the OS "reduce motion" setting.
 
 Conditions for every feature:
   - lawful shop records only;
-  - locked modules stay locked without payment or an active trial;
+  - locked modules stay locked without an active paid subscription
+    or an active trial;
   - papers and totals are working records, not certified filings
     unless you confirm the law of your country;
   - wrong entries make wrong reports -- that is your responsibility.
 
-Markdown: notes, snippets, and legal pages may use simple markdown.
-Raw HTML is escaped. You are responsible for the words you save.
+Markdown: notes and legal pages may use simple markdown. Raw HTML is
+escaped. You are responsible for the words you save.
 
 ==============================================================================
-PART D -- PACKAGES AND TRIAL
+PART D -- PACKAGES, TRIAL, BILLING
 ==============================================================================
 
-One-time prices in Zambian Kwacha (hardcoded):
-    New user K 0.00; New user + K 25.00; Entrepreneur K 50.00;
-    Entrepreneur + K 75.00; Businessman K 100.00;
-    Businessman pro K 150.00; CEO K 300.00;
-    Founder's premium K 500.00.
+D1. Five tiers, priced in US Dollars (USD) per year. The subscription
+    is annual and auto-renews unless cancelled:
 
-A paid package unlocks only after Stripe, PayPal, or Flutterwave
-confirms, or a bank transfer is marked paid. One trial per shop
-(7 to 17 days, default 12). Unused trial days are not paid out.
+      Tier                Annual USD
+      ------------------  -----------
+      New user            $0
+      Entrepreneur        $10
+      Businessman         $25
+      CEO                 $50
+      Founder's premium   $100
+
+    The ZMW equivalent shown anywhere in the App is indicative only.
+    The amount actually charged is the USD amount above, converted at
+    the payment provider's rate on the charge date, or the local
+    currency displayed on the Stripe checkout page.
+
+D2. Legacy tier names (New user +, Entrepreneur +, Businessman pro,
+    Starter, Pro, Enterprise, Premium) are automatically mapped to
+    the five tiers above. Existing subscribers keep the tier they
+    paid for; new sign-ups see only the five tiers.
+
+D3. A paid tier activates only after Stripe, PayPal, or Flutterwave
+    confirms the payment, or a bank transfer is marked paid. Opening
+    the checkout page is not a payment.
+
+D4. One trial per shop. Trial length is 14 to 18 days, defaulting to
+    14 days when no specific length is requested. An active trial
+    grants CEO-tier access. Unused trial days are not paid out,
+    converted to cash, or credited against a later payment.
+
+D5. Renewal: an active subscription renews automatically each year
+    on the billing anniversary, unless you cancel before that
+    anniversary. Cancellation is described in Part E.
+
+D6. Grace period: if a renewal payment fails (card declined, bank
+    reject, insufficient funds), the App enters a 3-day grace period.
+    You keep your paid tier during grace. After grace ends, the desk
+    drops to New user (free) and paid features lock until payment
+    succeeds.
+
+D7. Price changes: we may change the annual price for new
+    subscriptions at any time. Existing subscriptions renew at
+    their original price unless we give you at least 30 days'
+    notice of the new price before the renewal date.
 
 ==============================================================================
-PART E -- PAYMENT
+PART E -- PAYMENT, CANCELLATION, REFUNDS
 ==============================================================================
 
-Only the Account Owner may pay. Opening checkout is not payment.
-Provider and bank fees are yours. Refunds are not routine after a
-successful unlock. Change of mind is not a refund ground. Chargebacks
-after use may relock the package and count as breach.
+E1. Only the Account Owner may pay. Provider and bank fees are
+    yours. The charge must be made with a payment method you are
+    authorised to use.
+
+E2. Cancellation: you cancel an active subscription through the
+    Stripe Customer Portal, opened from Settings -> Packages ->
+    Manage Subscription inside the App. The Stripe Portal is the
+    authoritative place to cancel, update a card, download receipts,
+    or change your billing email. Stripe sends you a cancellation
+    receipt by email. If the portal cannot be opened (Stripe outage,
+    network error, or misconfiguration), the App will display a
+    message asking you to email the support address shown on the
+    Packages page. A cancellation is not effective until Stripe
+    confirms it; opening the portal is not a cancellation.
+
+E3. Cancelling stops future renewals. It does not refund the
+    current paid period. Access continues until the end of that
+    period.
+
+E4. Refunds: we do not routinely refund a period already paid for
+    and used. Change of mind is not a refund ground. If you believe
+    a charge was wrong, contact us before starting a chargeback.
+
+E5. Chargebacks: a chargeback after using unlocked modules may
+    relock the package, suspend the login, and count as a breach
+    under Part F. The amount of the chargeback plus provider fees
+    becomes a debt owed to us.
 
 ==============================================================================
 PART F -- SPECIFIC BREACH PENALTIES
@@ -125,18 +206,20 @@ F1. Schedule
     Using the App without accepting     Access blocked until you         Account may be closed if you
     this legal version                  accept                           refuse
     ----------------------------------  -------------------------------  --------------------------------
-    Setting or forcing a paid package   Action refused; attempt logged   Liquidated sum equal to that
-    without completed payment           as a licence breach              package price (see Part D)
+    Setting or forcing a paid tier      Action refused; attempt logged   Liquidated sum equal to one
+    without completed payment           as a licence breach              year of that tier's list price
     ----------------------------------  -------------------------------  --------------------------------
-    Chargeback after using unlocked     Package relocked; login may      Package price + provider fees
-    modules                             be suspended                     as a debt
+    Chargeback after using unlocked     Tier relocked; login may         Tier price for the disputed
+    modules                             be suspended                     period + provider fees as a debt
     ----------------------------------  -------------------------------  --------------------------------
-    Copying, reselling, white-labelling Immediate termination            Damages not less than K 500.00
+    Copying, reselling, white-labelling Immediate termination            Damages not less than USD 100000
     or relicensing the Software                                          (Founder's premium) plus all
                                                                          proven extra loss and legal costs
     ----------------------------------  -------------------------------  --------------------------------
     Removing copyright or owner names   Termination and takedown         Same floor as copying, plus
                                                                          correction of public copies
+                                                                         offender will be charged for 
+                                                                         plargarism and pay a heavy fine.
     ----------------------------------  -------------------------------  --------------------------------
     Attacking the host, scraping other  Immediate ban; keys revoked      Report to the host and, where
     shops, or breaking into data                                         the law allows, the police
@@ -151,7 +234,7 @@ F1. Schedule
     from App figures                                                     authority; we are not your filer
 
 F2. Liquidated amounts
-    Where the table names a Kwacha floor, you agree that amount is a
+    Where the table names a USD floor, you agree that amount is a
     reasonable pre-estimate of harm to Ephraim Zulu and KAZE Traders
     for that class of breach (lost control of the product, support
     time, and enforcement). A court may award more if actual loss is
@@ -165,8 +248,9 @@ F3. No set-off
 PART G -- TERMINATION
 ==============================================================================
 
-G1. You may end your use at any time. Export your shop data first.
-    Ending use does not create a refund or a share right.
+G1. You may end your use at any time. Cancel auto-renewal first,
+    then export your shop data. Ending use does not create a refund
+    for a period already paid, and does not create a share right.
 
 G2. Automatic termination
     This licence ends at once, without extra notice, if you:
@@ -231,11 +315,26 @@ I1. THE APP IS PROVIDED "AS IS". No warranty of uptime or correct totals.
 
 I2. To the fullest extent the law allows, Ephraim Zulu and KAZE Traders
     are not liable for lost profits, lost data, or wrong filings.
-    Where a cap must apply, it is the package fees you paid in the
-    three months before the claim, or zero if you paid none -- except
-    that this cap does not limit our claim against you for your breach.
+    Where a cap must apply, it is the subscription fees you paid in
+    the twelve months before the claim, or zero if you paid none --
+    except that this cap does not limit our claim against you for
+    your breach.
 
-I3. Passwords are hashed. Full card numbers are not stored in KAZE.
+I3. Data processing. We do not sell your shop data. We share only
+    what is needed to run the App:
+      - Stripe, PayPal, Flutterwave: email, name, amount, and any
+        billing details you give them. Card numbers are handled by
+        the provider, never stored in KAZE.
+      - Google, Microsoft, Yahoo, X: your provider user id, email,
+        and display name, if you choose OAuth sign-in.
+      - Your SMTP mail provider: email addresses you send to,
+        subject line, and message body.
+      - Your cloud host: the whole database, to the extent the host
+        operator can technically access the server.
+    Passwords are hashed. Session cookies are HttpOnly and
+    SameSite=Lax. A permanent SECRET_KEY is required for any
+    production deployment; the App refuses to boot in production
+    without one.
 
 I4. This file may be updated with the App. A new legal version can
     require a fresh tick. Continued use after a reasonable chance to
@@ -251,49 +350,33 @@ Product:          KAZE Traders Business Manager
 Brand:            KAZE Traders
 Rightful owner:   Ephraim Zulu
 Copyright:        (C) 2026 Ephraim Zulu and KAZE Traders. All rights reserved.
-Legal version:    5.1.0
+Legal version:    6.0.0
 Companion file:   TERMS_OF_SERVICE (this LICENCE controls if they differ)
 
 By ticking acceptance or using the App you confirm you have read
-Parts A to J, including the penalty table and the termination clauses.
+Parts A to K, including the penalty table and the termination clauses.
 
 ==============================================================================
 PART K -- PHASE MAINTENANCE NOTES (non-waiving)
 ==============================================================================
 
-K1. Legal version 5.1.0 (2026-12-04). Companion TERMS_OF_SERVICE matches.
+K1. Legal version 6.0.0 (2026-12-07). Companion TERMS_OF_SERVICE
+    matches. This version replaces the previous 8-tier ZMW model with
+    the current 5-tier USD annual subscription model actually shipped
+    in the App.
 
-K2. Product maintenance through Phase 5 includes: removal of broken
+K2. Product maintenance through Phase 9 includes: removal of broken
     feature links and dead development scripts; session and secret-key
     hardening; removal of fabricated analytics placeholder data;
-    structured application logging; and correction of the on-disk legal
-    file names so this LICENCE and TERMS_OF_SERVICE are the files the
-    App actually loads.
+    structured application logging; correction of the on-disk legal
+    file names; extraction of static CSS into static/css/kaze-app.css;
+    versioned schema migrations; move of auth routes into
+    auth_bp.py; the unified dark/light theme with user-selectable
+    accent colour; the futuristic UI layer; and sidebar modes
+    (PC, Tablet, Mobile, Auto) with working drawer toggle.
 
 K3. These notes do not reduce the rights of Ephraim Zulu or KAZE Traders,
     do not grant extra rights to users, and do not waive any penalty or
     termination clause in Parts A to J.
 
-K4. Acceptance of legal version 5.1.0 is acceptance of Parts A to K.
-
-K5. Legal version 5.1.0 (2026-12-04). Phase 6 moved static application CSS
-    out of the HTML shell into static/css/kaze-app.css. Jinja-dependent
-    theme and settings overrides remain in the page. This does not change
-    ownership, fees, penalties, or termination rules in Parts A to J.
-
-K6. Legal version 5.1.0 (2026-12-04). Phase 7 introduced versioned schema
-    migrations (module migrations.py, meta table kaze_schema_meta). The
-    baseline schema is unchanged in substance; only how it is applied and
-    tracked changed. Ownership, fees, penalties, and termination in Parts
-    A to J are unchanged.
-
-K7. Legal version 5.1.0 (2026-12-04). Phase 8 moved login, signup, logout,
-    OAuth, the 2FA challenge page, and licence/terms routes into the auth
-    blueprint (auth_bp.py). Behaviour and acceptance rules are unchanged.
-    Ownership, fees, penalties, and termination in Parts A to J are unchanged.
-
-K8. Legal version 5.1.0 (2026-12-07). Phase 9: consistent modern/futuristic UI
-    layer (static/css/kaze-futuristic.css), page animations with reduced-motion
-    respect, static asset cache tuning for faster repeat loads, and removal of
-    leftover dead templates. Ownership, fees, penalties, and termination in
-    Parts A to J are unchanged.
+K4. Acceptance of legal version 6.0.0 is acceptance of Parts A to K.

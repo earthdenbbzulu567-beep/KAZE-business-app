@@ -85,7 +85,7 @@ else:
         'Set a permanent SECRET_KEY environment variable and restart.\n'
     )
 
-LEGAL_VERSION = '5.1.0'
+LEGAL_VERSION = '6.0.0'
 LEGAL_DIR = _APP_DIR
 _LEGAL_CACHE = {}
 app.config['SEND_FILE_MAX_AGE_DEFAULT'] = 86400
@@ -376,22 +376,25 @@ def _return_db(_exc):
         raw = getattr(wrap, '_raw', wrap)
     if raw is None:
         return
+    from_pool = getattr(g, '_kaze_from_pool', False)
+    g._kaze_from_pool = False
     try:
         if _exc:
             raw.rollback()
     except Exception:
-            logger.exception("Caught silent exception")
-    pool = _get_pool()
-    if pool:
-        try:
-            pool.putconn(raw)
-            return
-        except Exception:
-                logger.exception("Caught silent exception")
+        logger.exception("rollback failed")
+    if from_pool:
+        pool = _get_pool()
+        if pool:
+            try:
+                pool.putconn(raw)
+                return
+            except Exception as exc:
+                logger.warning("putconn failed, closing: %s", exc)
     try:
         raw.close()
     except Exception:
-            logger.exception("Caught silent exception")
+        logger.exception("close failed")
 
 
 @app.after_request
@@ -8369,7 +8372,19 @@ def plans_manage():
     return_url = url_for('plans', _external=True)
     session, err = subscriptions.create_portal_session(settings, customer_id, return_url)
     if err:
-        flash('Could not open the billing portal: ' + err, 'danger')
+        support = (os.environ.get('KAZE_SUPPORT_EMAIL') or '').strip()
+        if support:
+            flash(
+                'Could not open the billing portal ({}). '
+                'To cancel or update billing, email {} with your username.'.format(err, support),
+                'danger'
+            )
+        else:
+            flash(
+                'Could not open the billing portal ({}). '
+                'To cancel or update billing, contact the app owner via the Notify email in Settings.'.format(err),
+                'danger'
+            )
         return redirect(url_for('plans'))
     return redirect(session.url, code=303)
 
