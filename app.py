@@ -342,7 +342,7 @@ def _err_500(err):
     try:
         logger.exception('KAZE 500: %s', err)
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     return _error_body(500, 'Something went wrong', 'KAZE hit an error and rolled the request back. Try again.')
 
 
@@ -354,13 +354,13 @@ def _err_any(err):
     try:
         logger.exception('KAZE error: %s', err)
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     try:
         conn = getattr(g, '_kaze_raw', None)
         if conn is not None:
             conn.rollback()
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     return _error_body(500, 'Something went wrong', 'KAZE hit an error and did not save that change. Try again.')
 
 
@@ -378,18 +378,18 @@ def _return_db(_exc):
         if _exc:
             raw.rollback()
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     pool = _get_pool()
     if pool:
         try:
             pool.putconn(raw)
             return
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     try:
         raw.close()
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
 
 
 @app.after_request
@@ -1078,7 +1078,7 @@ def multi_add(kind):
         try:
             conn.rollback()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
         flash('Could not save the rows. Check the numbers and try again.', 'danger')
         logger.exception('multi_add error: %s', exc)
         return redirect(url_for('dashboard'))
@@ -1086,7 +1086,7 @@ def multi_add(kind):
         try:
             cur.close()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
 
 
 def _hex_to_rgb(hex_color):
@@ -1719,7 +1719,7 @@ def _parse_custom_modules(raw):
             if isinstance(data, list):
                 return {str(x) for x in data}
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     return {x.strip() for x in raw.split(',') if x.strip()}
 
 
@@ -1951,7 +1951,7 @@ def _money_fmt_parts(settings_row=None):
             if row.get('number_decimals') is not None:
                 decimals = max(0, min(6, int(row['number_decimals'])))
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     g._money_fmt = (symbol, decimals)
     return symbol, decimals
 
@@ -2590,7 +2590,7 @@ def delete_customer(id):
     try:
         cur.execute('UPDATE service_sessions SET customer_id=NULL WHERE user_id=%s AND customer_id=%s', (current_user.id, id))
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     cur.execute('DELETE FROM customers WHERE id = %s AND user_id = %s', (id, current_user.id))
     conn.commit()
     cur.close()
@@ -2874,7 +2874,7 @@ def stock_bulk():
         try:
             conn.rollback()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
         flash('Bulk stock action failed. Nothing was changed.', 'danger')
         logger.exception('stock_bulk: %s', exc)
     finally:
@@ -2882,7 +2882,7 @@ def stock_bulk():
             cur.close()
             conn.close()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     return redirect(url_for('stock'))
 
 
@@ -2942,7 +2942,7 @@ def sales_bulk():
         try:
             conn.rollback()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
         flash('Bulk sales action failed. Nothing was changed.', 'danger')
         logger.exception('sales_bulk: %s', exc)
     finally:
@@ -2950,7 +2950,7 @@ def sales_bulk():
             cur.close()
             conn.close()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     return redirect(url_for('sales'))
 
 
@@ -3006,7 +3006,7 @@ def customers_bulk():
         try:
             conn.rollback()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
         flash('Bulk customer action failed. Nothing was changed.', 'danger')
         logger.exception('customers_bulk: %s', exc)
     finally:
@@ -3014,7 +3014,7 @@ def customers_bulk():
             cur.close()
             conn.close()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     return redirect(url_for('customers'))
 
 
@@ -3070,7 +3070,7 @@ def services_bulk():
         try:
             conn.rollback()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
         flash('Bulk services action failed.', 'danger')
         logger.exception('services_bulk: %s', exc)
     finally:
@@ -3078,7 +3078,7 @@ def services_bulk():
             cur.close()
             conn.close()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     return redirect(url_for('services'))
 
 
@@ -3131,7 +3131,7 @@ def sessions_bulk():
         try:
             conn.rollback()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
         flash('Bulk sessions action failed.', 'danger')
         logger.exception('sessions_bulk: %s', exc)
     finally:
@@ -3139,7 +3139,7 @@ def sessions_bulk():
             cur.close()
             conn.close()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     return redirect(url_for('services'))
 
 
@@ -3339,7 +3339,7 @@ def settings():
             try:
                 cur.execute('ROLLBACK TO SAVEPOINT kaze_audit_sp')
             except Exception:
-                pass
+                    logger.exception("Caught silent exception")
         conn.commit()
         cur.close()
         conn.close()
@@ -3954,13 +3954,13 @@ def _brand_logo_image(size=36):
         try:
             return RLImage(logo_path, width=size, height=size)
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     badge = _drawn_k_badge_png(max(64, int(size) * 4))
     if badge is not None:
         try:
             return RLImage(badge, width=size, height=size)
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
     # Last resort: empty spacer so PDF build still succeeds.
     return Spacer(size, size)
 
@@ -4926,7 +4926,7 @@ def send_daily_summary():
         _notify(current_user.id, 'Daily sales {}: {} tickets, {}.'.format(
             today, len(sales_today), _format_money(total_revenue)), 'sales')
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     log_activity(current_user.id, current_user.username, 'Daily summary',
                  '{} tickets {}'.format(len(sales_today), _format_money(total_revenue)))
 
@@ -5049,7 +5049,7 @@ def search():
             try:
                 cur.execute("ROLLBACK TO SAVEPOINT sp_search")
             except Exception:
-                pass
+                    logger.exception("Caught silent exception")
             return []
 
     like = '%' + q + '%'
@@ -5612,7 +5612,7 @@ def calendar():
                 'extra': '{} {}'.format(row.get('session_time') or '', row.get('status') or '').strip()
             })
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
     cur.close()
     conn.close()
     events.sort(key=lambda e: e['date'] or '9999')
@@ -6880,7 +6880,7 @@ def tasks_bulk_complete():
         try:
             conn.rollback()
         except Exception:
-            pass
+                logger.exception("Caught silent exception")
         flash('Task bulk action failed.', 'danger')
         logger.exception('tasks_bulk: %s', exc)
     finally:
@@ -7718,7 +7718,7 @@ def _record_payment(uid, kind, record_id, amount, title, checkout_id, provider='
         cur.close()
         conn.close()
     except Exception:
-        pass
+            logger.exception("Caught silent exception")
 
 
 def _checkout_subject(kind, record_id, tier=''):

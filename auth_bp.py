@@ -10,10 +10,13 @@ from flask_login import login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime
 import time
+import secrets
+import logging
 import oauth_login
 import psycopg2
 
 auth_bp = Blueprint("auth", __name__)
+logger = logging.getLogger("kaze")
 
 
 def _bind_helpers():
@@ -24,7 +27,7 @@ def _bind_helpers():
         "get_db", "User", "_clean_text", "_clean_email", "_reject",
         "_stamp_licence", "_licence_ok", "_legal_text", "LEGAL_VERSION",
         "_begin_2fa", "_totp_ok", "_needs_2fa", "_backup_take",
-        "_complete_local_login", "log_activity",
+        "_complete_local_login", "log_activity", "_oauth_find_or_create",
     ]
     for name in names:
         if hasattr(a, name):
@@ -190,7 +193,8 @@ def login():
                 cur.execute('SELECT * FROM users WHERE username = %s OR email = %s', (login_input, login_input))
                 user = cur.fetchone()
                 cur.close(); conn.close()
-            except Exception:
+            except Exception as exc:
+                logger.exception('Login DB error: %s', exc)
                 flash('KAZE could not reach the database. Try again in a moment.', 'danger')
                 return render_template('login.html')
         if user and check_password_hash(user['password'], password):
