@@ -891,6 +891,7 @@ function kazeDelRow(btn) {
         var gridColor = isDark ? 'rgba(51, 65, 85, 0.4)' : 'rgba(229, 231, 235, 0.8)';
         var tooltipBg = isDark ? 'rgba(30, 41, 59, 0.98)' : 'rgba(17, 24, 39, 0.95)';
 
+        Chart.defaults.maintainAspectRatio = false;
         Chart.defaults.font.family = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
         Chart.defaults.font.size = 12;
         Chart.defaults.color = textColor;
@@ -1007,6 +1008,38 @@ function kazeDelRow(btn) {
         });
     });
 })();
+</script>
+
+
+
+
+
+<script>
+// Bulletproof Auto-Fit for large numbers
+function kazeAutoFit() {
+    const elements = document.querySelectorAll('.tile-value, .summary-card .amount, .stat-chip strong, .kz-stat-value');
+    elements.forEach(el => {
+        // Reset to a base size so we can measure accurately
+        el.style.fontSize = '1.5rem';
+        
+        // If the content is wider than the container, shrink it
+        if (el.scrollWidth > el.clientWidth) {
+            let currentSize = 24; // 1.5rem is typically 24px
+            // Keep shrinking until it fits or hits minimum
+            while (el.scrollWidth > el.clientWidth && currentSize > 12) {
+                currentSize -= 1;
+                el.style.fontSize = currentSize + 'px';
+            }
+        }
+    });
+}
+
+// Run on load and resize
+document.addEventListener('DOMContentLoaded', () => {
+    kazeAutoFit();
+    setTimeout(kazeAutoFit, 300); // Run again after charts render
+});
+window.addEventListener('resize', kazeAutoFit);
 </script>
 
 </body>

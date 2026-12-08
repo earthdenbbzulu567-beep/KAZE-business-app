@@ -682,3 +682,36 @@ body.ui-tablet .kaze-sidebar-close { display: flex; }
     body.ui-auto .kaze-sidebar-close { display: flex; }
 }
 body.ui-pc .kaze-sidebar-close { display: none !important; }
+
+
+
+
+
+
+
+
+
+
+/* ==========================================================================
+   FINAL CHART & CARD FIXES (Clean)
+   ========================================================================== */
+
+/* 1. Standard Chart.js Container */
+.chart-container {
+    position: relative !important;
+    height: 350px !important;
+    width: 100% !important;
+    min-width: 0 !important; 
+    margin-bottom: 1.5rem !important;
+}
+
+/* 2. Prevent text wrapping (JS will handle the scaling) */
+.tile-value, 
+.summary-card .amount, 
+.stat-chip strong, 
+.kz-stat-value {
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    display: block !important;
+}
