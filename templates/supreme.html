@@ -13,7 +13,7 @@
 {% for t in tiles %}
 <a href="{{ t.url }}" class="supreme-tile">
   <span class="tile-label">{{ t.title }}</span>
-  <span class="tile-value" style="color:{{ t.color }};">{{ t.value }}<span style="font-size:1rem;color:var(--text3);">{{ t.suffix }}</span></span>
+  <span class="tile-value" style="color:{{ t.color }};" title="{{ t.value }}">{{ t.value | kaze_abbrev | safe }}</span>
   <span class="tile-sub">{{ t.label }}</span>
 </a>
 {% endfor %}
@@ -47,8 +47,7 @@
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  min-width: 0; /* CRITICAL: stops the tile from expanding */
-  overflow: hidden; /* Keeps things inside the box */
+  min-width: 0;
   transition: transform 0.16s var(--ease-out), border-color 0.16s ease, box-shadow 0.16s ease;
 }
 .supreme-tile:hover {
@@ -62,25 +61,26 @@
   text-transform: uppercase;
   color: var(--text3);
   font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .tile-value {
-  font-size: 1.5rem; /* Slightly smaller base size */
+  font-size: 1.8rem;
   font-family: var(--mono);
   font-weight: 800;
-  line-height: 1.2;
+  line-height: 1.1;
   margin: 0.2rem 0;
-  word-break: break-word; /* Allows wrapping if it gets too huge */
-  overflow-wrap: anywhere; /* Breaks mid-number if absolutely necessary */
+  white-space: nowrap;
+}
+/* The Unique Suffix Styling */
+.abbr-suffix {
+  font-size: 1.1rem;
+  color: var(--text2);
+  font-family: var(--font);
+  font-weight: 600;
+  margin-left: 2px;
 }
 .tile-sub {
   font-size: 0.82rem;
   color: var(--text2);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .supreme-feature {
   display: flex;

@@ -2070,6 +2070,37 @@ def _render_markdown(text):
     return Markup('\n'.join(out))
 
 
+
+@app.template_filter('kaze_abbrev')
+def kaze_abbrev_filter(value):
+    import re
+    if value is None: return ''
+    if isinstance(value, str):
+        # Strip everything except numbers, decimals, and minus signs
+        num_str = re.sub(r'[^\d.-]', '', value)
+        try:
+            n = float(num_str)
+        except ValueError:
+            return value
+        symbol = 'K' if 'K' in value.upper() else '$'
+    else:
+        n = float(value)
+        symbol = '$'
+        
+    sign = '-' if n < 0 else ''
+    n_abs = abs(n)
+    
+    if n_abs >= 1_000_000_000_000:
+        return f"{sign}{symbol}{n_abs/1_000_000_000_000:,.1f}<span class='abbr-suffix'>T</span>"
+    if n_abs >= 1_000_000_000:
+        return f"{sign}{symbol}{n_abs/1_000_000_000:,.1f}<span class='abbr-suffix'>B</span>"
+    if n_abs >= 1_000_000:
+        return f"{sign}{symbol}{n_abs/1_000_000:,.1f}<span class='abbr-suffix'>M</span>"
+    if n_abs >= 10_000:
+        return f"{sign}{symbol}{n_abs/1_000:,.1f}<span class='abbr-suffix'>K</span>"
+    return f"{sign}{symbol}{n_abs:,.2f}"
+
+
 @app.template_filter('md')
 def markdown_filter(text):
     return _render_markdown(text)
