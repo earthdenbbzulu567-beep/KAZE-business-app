@@ -1014,33 +1014,7 @@ function kazeDelRow(btn) {
 
 
 
-<script>
-// Bulletproof Auto-Fit for large numbers
-function kazeAutoFit() {
-    const elements = document.querySelectorAll('.tile-value, .summary-card .amount, .stat-chip strong, .kz-stat-value');
-    elements.forEach(el => {
-        // Reset to a base size so we can measure accurately
-        el.style.fontSize = '1.5rem';
-        
-        // If the content is wider than the container, shrink it
-        if (el.scrollWidth > el.clientWidth) {
-            let currentSize = 24; // 1.5rem is typically 24px
-            // Keep shrinking until it fits or hits minimum
-            while (el.scrollWidth > el.clientWidth && currentSize > 12) {
-                currentSize -= 1;
-                el.style.fontSize = currentSize + 'px';
-            }
-        }
-    });
-}
 
-// Run on load and resize
-document.addEventListener('DOMContentLoaded', () => {
-    kazeAutoFit();
-    setTimeout(kazeAutoFit, 300); // Run again after charts render
-});
-window.addEventListener('resize', kazeAutoFit);
-</script>
 
 </body>
 

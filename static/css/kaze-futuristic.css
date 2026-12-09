@@ -705,13 +705,7 @@ body.ui-pc .kaze-sidebar-close { display: none !important; }
     margin-bottom: 1.5rem !important;
 }
 
-/* 2. Prevent text wrapping (JS will handle the scaling) */
-.tile-value, 
-.summary-card .amount, 
-.stat-chip strong, 
-.kz-stat-value {
-    white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: clip !important;
-    display: block !important;
-}
+
+
+
+
