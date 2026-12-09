@@ -13269,4 +13269,7 @@ def payments_fees_reconcile_one(pay_id):
 if __name__ == '__main__':
     # Never enable debug on a public host. Set FLASK_DEBUG=1 only for local work.
     _debug = os.environ.get('FLASK_DEBUG', '').lower() in ('1', 'true', 'yes')
-    app.run(debug=_debug)
+    
+    # CRITICAL FOR RENDER: Bind to 0.0.0.0 and use Render's dynamic PORT
+    _port = int(os.environ.get('PORT', 5000))
+    app.run(host='0.0.0.0', port=_port, debug=_debug)
