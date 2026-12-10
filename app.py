@@ -209,7 +209,38 @@ def favicon():
 
 @app.route('/healthz')
 def healthz():
-    return {'ok': True}, 200
+    import time
+    status = {
+        "app": "online",
+        "timestamp": datetime.now().isoformat(),
+        "database": "unknown",
+        "memory_percent": "unknown",
+        "uptime_seconds": round(time.time() - _start_time, 2) if '_start_time' in globals() else "unknown"
+    }
+
+    # Check Memory (requires pip install psutil)
+    try:
+        import psutil
+        status["memory_percent"] = psutil.virtual_memory().percent
+    except ImportError:
+        status["memory_percent"] = "psutil_not_installed"
+
+    # Check Database Connection
+    try:
+        conn = get_db()
+        cur = conn.cursor()
+        cur.execute("SELECT 1")
+        cur.close()
+        status["database"] = "connected"
+    except Exception as e:
+        status["database"] = "disconnected"
+        status["database_error"] = str(e)
+
+    # If the database is down, we return a 503 so the Watchtower knows to panic
+    if status["database"] != "connected":
+        return status, 503
+
+    return status, 200
 
 
 # --------------------- Database ---------------------
