@@ -15,6 +15,8 @@ import logging
 import oauth_login
 import psycopg2
 
+from app import limiter
+
 auth_bp = Blueprint("auth", __name__)
 logger = logging.getLogger("kaze")
 
@@ -181,6 +183,7 @@ def oauth_callback(provider):
     return _complete_local_login(user)
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
+@limiter.limit("10 per minute")  # Blocks brute-force attacks
 def login():
     if request.method == 'POST':
         login_input = (request.form.get('login_input') or '').strip()

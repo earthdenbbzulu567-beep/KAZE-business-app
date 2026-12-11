@@ -32,6 +32,8 @@ import integrations
 import subscriptions
 import gateways
 import oauth_login
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
 import logging
 
 # --------------------- Logging ---------------------
@@ -93,6 +95,14 @@ app.config['TEMPLATES_AUTO_RELOAD'] = False
 app.config['SESSION_REFRESH_EACH_REQUEST'] = False
 app.config['JSONIFY_PRETTYPRINT_REGULAR'] = False
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
+
+# --- Node 7: Security & Rate Limiting ---
+limiter = Limiter(
+    get_remote_address,
+    app=app,
+    default_limits=["300 per day", "100 per hour"], # Global browsing limit
+    storage_uri="memory://",
+)
 
 # --- Security: session & remember-me cookies ---
 app.config['SESSION_COOKIE_HTTPONLY'] = True
