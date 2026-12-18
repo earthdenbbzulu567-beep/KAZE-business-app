@@ -502,10 +502,8 @@ def ensure_db():
 
 
 
-try:
-    ensure_db()
-except Exception as exc:
-    logger.warning('KAZE boot continued without schema: %s', exc)
+# Schema init deferred to first real request (_apply_app_mode).
+# Removed module-level call so gunicorn boots in <2s for Render's health probe.
 
 _EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
