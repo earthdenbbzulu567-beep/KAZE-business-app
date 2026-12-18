@@ -102,8 +102,8 @@ app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
 limiter = Limiter(
     get_remote_address,
     app=app,
-    default_limits=["300 per day", "100 per hour"], # Global browsing limit
     storage_uri="memory://",
+    # No default_limits — only explicit @limiter.limit on sensitive routes (e.g. /login)
 )
 
 # --- Security: session & remember-me cookies ---
@@ -220,6 +220,7 @@ def favicon():
     return redirect(url_for('static', filename='favicon-32.png'))
 
 @app.route('/healthz')
+@limiter.exempt
 def healthz():
     import time
     status = {
