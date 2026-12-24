@@ -5,26 +5,35 @@ on:
     branches: [ "master" ]
   pull_request:
     branches: [ "master" ]
+  workflow_dispatch:
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v4
+
     - name: Set up Python 3.12
       uses: actions/setup-python@v5
       with:
         python-version: "3.12"
+
     - name: Install dependencies
       run: |
         python -m pip install --upgrade pip
         pip install -r requirements.txt
-    - name: Lint with flake8 (Syntax check)
+
+    - name: Syntax check (flake8)
       run: |
         pip install flake8
-        # Only fail on real syntax errors (E9, F63, F7).
-        # F82 (undefined name) is skipped because auth_bp.py resolves
-        # names like _clean_text / get_db / LEGAL_VERSION from app.py
-        # at runtime via _bind_helpers() -> globals().update(...),
-        # which flake8 cannot see statically.
-        flake8 . --count --select=E9,F63,F7 --show-source --statistics --exclude=.git,__pycache__,venv,.venv
+        flake8 . --count --select=E9,F63,F7 --show-source --statistics \
+          --exclude=.git,__pycache__,venv,.venv
+
+    - name: Companion checks (import · template · route · critical · smoke)
+      run: python scripts/ci_checks.py
+
+    - name: pip-audit (advisory — CVE scan, non-blocking)
+      run: |
+        pip install pip-audit
+        pip-audit -r requirements.txt --format columns \
+          || echo "⚠️ pip-audit found advisories — non-blocking"
