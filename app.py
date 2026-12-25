@@ -99,12 +99,10 @@ app.config['JSONIFY_PRETTYPRINT_REGULAR'] = False
 app.config['MAX_CONTENT_LENGTH'] = 8 * 1024 * 1024
 
 # --- Node 7: Security & Rate Limiting ---
-limiter = Limiter(
-    get_remote_address,
-    app=app,
-    storage_uri="memory://",
-    # No default_limits — only explicit @limiter.limit on sensitive routes (e.g. /login)
-)
+# Limiter is defined in kaze_limiter.py so auth_bp.py can import it
+# without triggering a circular import. init_app() attaches it here.
+from kaze_limiter import limiter
+limiter.init_app(app)
 
 # --- Security: session & remember-me cookies ---
 app.config['SESSION_COOKIE_HTTPONLY'] = True
@@ -279,8 +277,8 @@ def _get_pool():
         if _pool not in (None, False):
             return _pool
         try:
-            from psycopg2.pool import SimpleConnectionPool
-            _pool = SimpleConnectionPool(1, 10, _db_url(), cursor_factory=RealDictCursor)
+            from psycopg2.pool import ThreadedConnectionPool
+            _pool = ThreadedConnectionPool(2, 20, _db_url(), cursor_factory=RealDictCursor)
         except Exception:
             _pool = False
             return None
@@ -324,8 +322,13 @@ def get_db():
             return wrap
         pool = _get_pool()
         if pool:
-            raw = pool.getconn()
-            g._kaze_from_pool = True
+            try:
+                raw = pool.getconn()
+                g._kaze_from_pool = True
+            except Exception as _pool_err:
+                logger.warning('pool.getconn failed (%s) — falling back to direct connect', _pool_err)
+                raw = psycopg2.connect(_db_url(), cursor_factory=RealDictCursor)
+                g._kaze_from_pool = False
         else:
             raw = psycopg2.connect(_db_url(), cursor_factory=RealDictCursor)
             g._kaze_from_pool = False
@@ -434,7 +437,15 @@ def _return_db(_exc):
                 pool.putconn(raw)
                 return
             except Exception as exc:
-                logger.warning("putconn failed, closing: %s", exc)
+                try:
+                    _used = len(getattr(pool, '_used', {}))
+                    _pooled = len(getattr(pool, '_pool', []))
+                    logger.warning(
+                        "putconn failed (%s) — raw=%s pool._used=%s pool._pool=%s",
+                        exc, hex(id(raw)), _used, _pooled
+                    )
+                except Exception:
+                    logger.warning("putconn failed: %s", exc)
     try:
         raw.close()
     except Exception:
@@ -443,6 +454,37 @@ def _return_db(_exc):
 
 @app.after_request
 def _fast_headers(resp):
+    # --- Node 7 Security headers ---
+    resp.headers.setdefault('X-Frame-Options', 'SAMEORIGIN')
+    resp.headers.setdefault('Referrer-Policy', 'strict-origin-when-cross-origin')
+    resp.headers.setdefault('Permissions-Policy', 'geolocation=(), camera=(), microphone=(self)')
+    resp.headers.setdefault(
+        'Content-Security-Policy',
+        "default-src 'self'; "
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://js.stripe.com; "
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+        "font-src https://fonts.gstatic.com; "
+        "img-src 'self' data: https:; "
+        "connect-src 'self' https://api.stripe.com; "
+        "frame-src https://js.stripe.com https://checkout.stripe.com; "
+        "frame-ancestors 'self'; "
+        "form-action 'self' https://checkout.stripe.com"
+    )
+    if request.is_secure:
+        resp.headers.setdefault('Strict-Transport-Security', 'max-age=31536000; includeSubDomains')
+
+    # --- 429 audit ---
+    if resp.status_code == 429:
+        try:
+            _log_security_event_async(
+                ip=get_remote_address(),
+                endpoint=request.path or '',
+                event_type='rate_limit',
+                details='429 Too Many Requests'
+            )
+        except Exception as exc:
+            logger.warning('rate limit audit failed: %s', exc)
+
     path = request.path or ''
     if path.startswith('/static/'):
         # Phase 9: longer cache for static assets (CSS/JS/images/sounds)
@@ -1811,6 +1853,48 @@ def csrf_token():
     return _csrf_token()
 
 
+# ───── Node 7 Security companions ─────
+
+def _log_security_event(ip, endpoint, event_type, details='', user_id=None):
+    """Write a security event using a DEDICATED connection (never the pool).
+
+    Runs in a background thread — no app context, so we open a direct
+    psycopg2 connection instead of touching get_db() / the pool.
+    """
+    try:
+        conn = psycopg2.connect(_db_url(), cursor_factory=RealDictCursor)
+        cur = conn.cursor()
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS security_events (
+                id SERIAL PRIMARY KEY,
+                user_id INTEGER,
+                ip TEXT,
+                endpoint TEXT,
+                event_type TEXT,
+                details TEXT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cur.execute(
+            "INSERT INTO security_events (user_id, ip, endpoint, event_type, details) "
+            "VALUES (%s, %s, %s, %s, %s)",
+            (user_id, ip, endpoint, event_type, (details or '')[:500])
+        )
+        conn.commit()
+        cur.close()
+        conn.close()
+    except Exception as exc:
+        logger.warning('security event log failed: %s', exc)
+
+
+def _log_security_event_async(ip, endpoint, event_type, details='', user_id=None):
+    """Fire-and-forget: log in a background thread so it adds no latency."""
+    import threading
+    def _run():
+        _log_security_event(ip, endpoint, event_type, details, user_id)
+    threading.Thread(target=_run, daemon=True).start()
+
+
 @app.before_request
 def _apply_app_mode():
     g.app_mode = 'full'
@@ -2334,6 +2418,7 @@ def _oauth_find_or_create(provider, profile):
 # Phase 8: login_2fa moved to auth_bp
 @app.route('/settings/2fa/start', methods=['POST'])
 @login_required
+@limiter.limit("10 per minute")
 def twofa_start():
     secret = _totp_new_secret()
     plain, hashed = _backup_codes()
@@ -2364,6 +2449,7 @@ def twofa_confirm():
 
 @app.route('/settings/2fa/disable', methods=['POST'])
 @login_required
+@limiter.limit("5 per minute")
 def twofa_disable():
     password = request.form.get('password') or ''
     code = (request.form.get('code') or '').strip()

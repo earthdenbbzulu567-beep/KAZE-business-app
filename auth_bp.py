@@ -15,7 +15,7 @@ import logging
 import oauth_login
 import psycopg2
 
-from app import limiter
+from kaze_limiter import limiter
 
 auth_bp = Blueprint("auth", __name__)
 logger = logging.getLogger("kaze")
@@ -29,7 +29,7 @@ def _bind_helpers():
         "get_db", "User", "_clean_text", "_clean_email", "_reject",
         "_stamp_licence", "_licence_ok", "_legal_text", "LEGAL_VERSION",
         "_begin_2fa", "_totp_ok", "_needs_2fa", "_backup_take",
-        "_complete_local_login", "log_activity", "_oauth_find_or_create",
+        "_complete_local_login", "log_activity", "_oauth_find_or_create", "_log_security_event_async",
     ]
     for name in names:
         if hasattr(a, name):
@@ -59,6 +59,7 @@ def _ensure_helpers_bound():
 
 
 @auth_bp.route('/signup', methods=['GET', 'POST'])
+@limiter.limit("5 per minute")
 def signup():
     if request.method == 'POST':
         username, e1 = _clean_text('username', max_len=40, label='username')
@@ -183,7 +184,7 @@ def oauth_callback(provider):
     return _complete_local_login(user)
 
 @auth_bp.route('/login', methods=['GET', 'POST'])
-@limiter.limit("10 per minute")  # Blocks brute-force attacks
+@limiter.limit("5 per minute", methods=["POST"])  # Brute-force: POST only
 def login():
     if request.method == 'POST':
         login_input = (request.form.get('login_input') or '').strip()
@@ -204,6 +205,15 @@ def login():
             if _needs_2fa(user):
                 return _begin_2fa(user)
             return _complete_local_login(user)
+        try:
+            _log_security_event_async(
+                ip=request.remote_addr or 'unknown',
+                endpoint='/login',
+                event_type='failed_login',
+                details='input=%s' % (login_input[:40] or 'empty')
+            )
+        except Exception:
+            pass
         flash('Invalid credentials', 'danger')
     return render_template('login.html')
 
