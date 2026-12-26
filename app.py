@@ -547,6 +547,14 @@ def ensure_db():
 # Schema init deferred to first real request (_apply_app_mode).
 # Removed module-level call so gunicorn boots in <2s for Render's health probe.
 
+# ───── Node 4: Background worker bootstrap ─────
+try:
+    from kaze_worker import start_worker, handle_bulk_export_csv
+    JOB_HANDLERS = {'bulk_export_csv': handle_bulk_export_csv}
+    start_worker(get_db, logger, JOB_HANDLERS)
+except Exception as _worker_err:
+    logger.warning('Worker bootstrap skipped: %s', _worker_err)
+
 _EMAIL_RE = re.compile(r'^[^@\s]+@[^@\s]+\.[^@\s]+$')
 
 def _clean_text(name, required=True, max_len=200, label=None):
@@ -2335,6 +2343,55 @@ def load_user(user_id):
     return None
 
 # ======================== Routes ========================
+
+# ───── Node 4: Job queue routes ─────
+@app.route('/jobs')
+@login_required
+def jobs_list():
+    from kaze_jobs import list_jobs
+    items = list_jobs(get_db, current_user.id, limit=50)
+    return render_template('jobs.html', jobs=items)
+
+
+@app.route('/jobs/<int:job_id>')
+@login_required
+def job_status(job_id):
+    from kaze_jobs import get_job
+    job = get_job(get_db, job_id, user_id=current_user.id)
+    if not job:
+        flash('Job not found.', 'danger')
+        return redirect(url_for('dashboard'))
+    return render_template('job_status.html', job=job)
+
+
+@app.route('/jobs/<int:job_id>/download')
+@login_required
+def job_download(job_id):
+    from kaze_jobs import get_job
+    job = get_job(get_db, job_id, user_id=current_user.id)
+    if not job:
+        flash('Job not found.', 'danger')
+        return redirect(url_for('jobs_list'))
+    if job['status'] != 'done':
+        flash('Job is not finished yet.', 'info')
+        return redirect(url_for('job_status', job_id=job_id))
+    result = json.loads(job['result'] or '{}')
+    file_path = result.get('path')
+    if not file_path or not os.path.exists(file_path):
+        flash('Result file is missing.', 'danger')
+        return redirect(url_for('job_status', job_id=job_id))
+    return send_file(file_path, as_attachment=True,
+                     download_name=result.get('filename', f'job_{job_id}.bin'))
+
+
+@app.route('/jobs/enqueue/export_sales_csv', methods=['GET', 'POST'])
+@login_required
+def enqueue_export_sales_csv():
+    from kaze_jobs import enqueue_job
+    job_id = enqueue_job(get_db, 'bulk_export_csv', {'entity': 'sales'}, current_user.id)
+    flash('Export queued. Redirecting to job status...', 'success')
+    return redirect(url_for('job_status', job_id=job_id))
+
 
 @app.route('/')
 def index():

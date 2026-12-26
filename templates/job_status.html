@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Job #{{ job.id }}{% endblock %}
+{% block content %}
+<div class="page-header">
+    <div>
+        <h1>Job #{{ job.id }} — {{ job.job_type }}</h1>
+        <p>Status: {{ job.status }}</p>
+    </div>
+</div>
+
+<div class="widget">
+    <div class="stat-grid">
+        <div class="stat-chip"><span>Status</span><strong>
+            {% if job.status == 'done' %}Done
+            {% elif job.status == 'running' %}Running
+            {% elif job.status == 'failed' %}Failed
+            {% elif job.status == 'queued' %}Queued
+            {% else %}{{ job.status }}{% endif %}
+        </strong></div>
+        <div class="stat-chip"><span>Attempts</span><strong>{{ job.attempts }} / {{ job.max_attempts }}</strong></div>
+        <div class="stat-chip"><span>Created</span><strong>{{ job.created_at.strftime('%Y-%m-%d %H:%M') if job.created_at else '—' }}</strong></div>
+        {% if job.finished_at %}
+        <div class="stat-chip"><span>Finished</span><strong>{{ job.finished_at.strftime('%Y-%m-%d %H:%M') }}</strong></div>
+        {% endif %}
+    </div>
+
+    {% if job.error %}
+    <div class="flash danger" style="margin-top:1rem">{{ job.error }}</div>
+    {% endif %}
+
+    {% if job.status == 'done' %}
+    <div style="margin-top:1.5rem">
+        <a href="{{ url_for('job_download', job_id=job.id) }}" class="btn-primary">Download result</a>
+    </div>
+    {% elif job.status in ('queued', 'running') %}
+    <div style="margin-top:1.5rem"><p>Processing... this page auto-refreshes every 3 seconds.</p></div>
+    {% endif %}
+</div>
+
+{% if job.status in ('queued', 'running') %}
+<script>setTimeout(function(){ location.reload(); }, 3000);</script>
+{% endif %}
+
+<div style="margin-top:1rem">
+    <a href="{{ url_for('jobs_list') }}" class="btn-secondary">← All jobs</a>
+</div>
+{% endblock %}
