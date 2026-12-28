@@ -324,6 +324,16 @@ def get_db():
         if pool:
             try:
                 raw = pool.getconn()
+                # Health check — Aiven closes idle connections; verify before use
+                try:
+                    with raw.cursor() as _hc:
+                        _hc.execute("SELECT 1")
+                except Exception:
+                    try:
+                        pool.putconn(raw, close=True)
+                    except Exception:
+                        pass
+                    raw = pool.getconn()
                 g._kaze_from_pool = True
             except Exception as _pool_err:
                 logger.warning('pool.getconn failed (%s) — falling back to direct connect', _pool_err)
@@ -2341,6 +2351,88 @@ def load_user(user_id):
     if user:
         return User(user['id'], user['username'], user['email'], user['role'], user['owner_id'])
     return None
+
+# ───── Node 5: Lazy page cache for heavy analytics ─────
+
+_CACHE_TABLE_READY = False
+
+
+def cached_page(ttl_seconds=1800):
+    """Cache the rendered HTML of a GET route per user for ttl_seconds.
+
+    Skips caching when:
+      - not a GET
+      - user not authenticated
+      - pending flash messages exist (would be baked into cached HTML)
+      - response is not 200 or is binary (send_file)
+    """
+    from functools import wraps
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            global _CACHE_TABLE_READY
+            try:
+                if request.method != 'GET' or not getattr(current_user, 'is_authenticated', False):
+                    return fn(*args, **kwargs)
+                if session.get('_flashes'):
+                    return fn(*args, **kwargs)
+                from kaze_cache import cache_get, cache_set, ensure_cache_table
+                if not _CACHE_TABLE_READY:
+                    ensure_cache_table(get_db)
+                    _CACHE_TABLE_READY = True
+                cache_key = f"page:{request.path}:{request.query_string.decode() or '-'}"
+                if request.args.get('refresh') == '1':
+                    from kaze_cache import cache_invalidate
+                    cache_invalidate(get_db, current_user.id, cache_key)
+                    payload, fresh = None, False
+                else:
+                    payload, fresh = cache_get(get_db, current_user.id, cache_key)
+                if payload and fresh:
+                    html = payload.get('html', '')
+                    if html:
+                        resp = app.response_class(html, mimetype='text/html')
+                        resp.headers['X-KAZE-Cache'] = 'HIT'
+                        resp.headers['Cache-Control'] = 'private, no-store'
+                        return resp
+                logger.info("page cache MISS: %s user=%s", cache_key, current_user.id)
+                resp = app.make_response(fn(*args, **kwargs))
+                if resp.status_code == 200 and not getattr(resp, 'direct_passthrough', False):
+                    try:
+                        body = resp.get_data(as_text=True)
+                        cache_set(get_db, current_user.id, cache_key, {'html': body}, ttl_seconds)
+                        resp.headers['X-KAZE-Cache'] = 'MISS'
+                        resp.headers['Cache-Control'] = 'private, no-store'
+                    except Exception:
+                        pass
+                return resp
+            except Exception as _cache_err:
+                logger.warning('page cache error (falling through): %s', _cache_err)
+                return fn(*args, **kwargs)
+        return wrapper
+    return decorator
+
+
+@app.after_request
+def _invalidate_cache_on_write(resp):
+    """Any successful write invalidates the user's page cache."""
+    try:
+        if request.method in ('POST', 'PUT', 'DELETE') and getattr(current_user, 'is_authenticated', False):
+            if resp.status_code in (200, 302):
+                from kaze_cache import cache_invalidate
+                cache_invalidate(get_db, current_user.id)
+    except Exception:
+        pass
+    return resp
+
+
+@app.route('/analytics/refresh')
+@login_required
+def analytics_refresh():
+    from kaze_cache import cache_invalidate
+    cache_invalidate(get_db, current_user.id)
+    flash('Analytics cache cleared. Next visit recomputes.', 'success')
+    return redirect(request.referrer or url_for('dashboard'))
+
 
 # ======================== Routes ========================
 
@@ -5012,6 +5104,7 @@ def clear_notifications():
 
 @app.route('/reports')
 @login_required
+@cached_page(ttl_seconds=1800)
 def reports():
     start_date = request.args.get('start_date')
     end_date = request.args.get('end_date')
@@ -7521,6 +7614,7 @@ def _stats_bundle(uid, start_date=None, end_date=None):
 
 @app.route('/stats')
 @login_required
+@cached_page(ttl_seconds=1800)
 def stats():
     start_date = request.args.get('start_date') or ''
     end_date = request.args.get('end_date') or ''
@@ -9560,6 +9654,7 @@ def refresh_market_fx():
 
 @app.route('/insights')
 @login_required
+@cached_page(ttl_seconds=1800)
 def insights():
     """Live business insights with 30d trend, gainers/decliners, dead capital."""
     uid = current_user.id
@@ -9696,6 +9791,7 @@ def insights():
 
 @app.route('/forecast')
 @login_required
+@cached_page(ttl_seconds=1800)
 def forecast():
     uid = current_user.id
     conn = get_db(); cur = conn.cursor()
@@ -9836,6 +9932,7 @@ def voice():
 
 @app.route('/health')
 @login_required
+@cached_page(ttl_seconds=1800)
 def health():
     uid = current_user.id
     conn = get_db(); cur = conn.cursor()
@@ -9914,6 +10011,7 @@ def health():
 
 @app.route('/profit_matrix')
 @login_required
+@cached_page(ttl_seconds=1800)
 def profit_matrix():
     """2x2 quadrant scatter + Pareto concentration chart + quadrant action cards."""
     uid = current_user.id
@@ -9970,6 +10068,7 @@ def profit_matrix():
 
 @app.route('/rfm')
 @login_required
+@cached_page(ttl_seconds=1800)
 def rfm():
     uid = current_user.id
     conn = get_db(); cur = conn.cursor()
@@ -10025,6 +10124,7 @@ def rfm():
 
 @app.route('/turnover')
 @login_required
+@cached_page(ttl_seconds=1800)
 def turnover():
     conn = get_db()
     cur = conn.cursor()
@@ -10035,6 +10135,7 @@ def turnover():
 
 @app.route('/collections')
 @login_required
+@cached_page(ttl_seconds=1800)
 def collections():
     conn = get_db()
     cur = conn.cursor()
@@ -10914,6 +11015,7 @@ def voice_sale():
 
 @app.route('/supreme')
 @login_required
+@cached_page(ttl_seconds=1800)
 def supreme():
     """Supreme desk — one page showing every business intelligence signal."""
     uid = current_user.id
