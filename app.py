@@ -13,6 +13,7 @@ import hashlib
 import struct
 import base64
 import time
+import threading
 import psycopg2
 from psycopg2.extras import RealDictCursor
 from datetime import datetime, timedelta
@@ -277,9 +278,10 @@ def _get_pool():
         if _pool not in (None, False):
             return _pool
         try:
-            from psycopg2.pool import ThreadedConnectionPool
-            _pool = ThreadedConnectionPool(2, 20, _db_url(), cursor_factory=RealDictCursor)
-        except Exception:
+            from kaze_pool import SimplePool
+            _pool = SimplePool(lambda: psycopg2.connect(_db_url(), cursor_factory=RealDictCursor), maxsize=20)
+        except Exception as exc:
+            logger.warning('pool init failed: %s', exc)
             _pool = False
             return None
     return _pool
@@ -1873,36 +1875,53 @@ def csrf_token():
 
 # ───── Node 7 Security companions ─────
 
-def _log_security_event(ip, endpoint, event_type, details='', user_id=None):
-    """Write a security event using a DEDICATED connection (never the pool).
+# ───── Audit connection state ─────
+_audit_conn = None
+_audit_lock = threading.Lock()
+_audit_table_ready = False
 
-    Runs in a background thread — no app context, so we open a direct
-    psycopg2 connection instead of touching get_db() / the pool.
+
+def _log_security_event(ip, endpoint, event_type, details='', user_id=None):
+    """Write a security event using a persistent connection (thread-safe).
+
+    Reuses a single connection across events — Aiven drops connections opened
+    fresh per event under burst audit traffic. Reopens on failure.
     """
-    try:
-        conn = psycopg2.connect(_db_url(), cursor_factory=RealDictCursor)
-        cur = conn.cursor()
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS security_events (
-                id SERIAL PRIMARY KEY,
-                user_id INTEGER,
-                ip TEXT,
-                endpoint TEXT,
-                event_type TEXT,
-                details TEXT,
-                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-            )
-        """)
-        cur.execute(
-            "INSERT INTO security_events (user_id, ip, endpoint, event_type, details) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (user_id, ip, endpoint, event_type, (details or '')[:500])
-        )
-        conn.commit()
-        cur.close()
-        conn.close()
-    except Exception as exc:
-        logger.warning('security event log failed: %s', exc)
+    global _audit_conn, _audit_table_ready
+    with _audit_lock:
+        try:
+            if _audit_conn is None or _audit_conn.closed:
+                _audit_conn = psycopg2.connect(_db_url(), cursor_factory=RealDictCursor)
+            cur = _audit_conn.cursor()
+            try:
+                if not _audit_table_ready:
+                    cur.execute("""
+                        CREATE TABLE IF NOT EXISTS security_events (
+                            id SERIAL PRIMARY KEY,
+                            user_id INTEGER,
+                            ip TEXT,
+                            endpoint TEXT,
+                            event_type TEXT,
+                            details TEXT,
+                            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                        )
+                    """)
+                    _audit_table_ready = True
+                cur.execute(
+                    "INSERT INTO security_events (user_id, ip, endpoint, event_type, details) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (user_id, ip, endpoint, event_type, (details or '')[:500])
+                )
+                _audit_conn.commit()
+            finally:
+                cur.close()
+        except Exception as exc:
+            logger.warning('security event log failed: %s', exc)
+            try:
+                _audit_conn.close()
+            except Exception:
+                pass
+            _audit_conn = None
 
 
 def _log_security_event_async(ip, endpoint, event_type, details='', user_id=None):
